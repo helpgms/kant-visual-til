@@ -9,3 +9,4 @@
 | 날짜 | 주제 |
 | --- | --- |
 | [2026-12-14](2026-12-14/) | MPA·SPA, CSR·SSR, Next.js 라우팅, Server·Client Component |
+| [2026-12-11](2026-12-11/) | 프로젝트 빌드·배포, 개발 환경 설정, TailwindCSS, MOVIE PICK |

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빌드·배포·Tailwind 복습</title>
+<meta name="claude:search" content="프로젝트 빌드와 배포, Vite 개발 환경 설정, TailwindCSS 정렬과 여백, React 영화 정보 서비스의 데이터 흐름을 그림과 직접 눌러 보는 예시로 복습하는 학습 페이지입니다. 빌드 과정을 재생하고, git push로 자동 배포를 흉내 내고, justify 클래스를 바꿔 보고, 새로고침 시 LocalStorage와 상태의 차이를 확인합니다. 흰 바탕에 파랑과 노랑 노선색을 쓴 개념 정리 노트입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#596270,#9aa4b2);--line:light-dark(#e2e5ea,#272d36);--panel:light-dark(#f3f5f8,#161b23);--page:light-dark(#ffffff,#1c222b);--blue:light-dark(#0a5cff,#4d8bff);--amber:#ffb400;--amb-ink:light-dark(#9a6b00,#ffb400);--red:#e6261f;--hero:light-dark(#0a5cff,#0b2a66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Figtree,"Noto Sans KR",sans-serif;font-weight:800;line-height:1.15;margin:0}
+h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.01em}
+h2{font-size:clamp(26px,3.4vw,38px)}
+h3{font-size:18px}
+p{margin:0}
+code,pre{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;margin:0;padding:14px 16px;border-radius:10px;background:light-dark(#0f1720,#0a0d12);color:#e8edf3;line-height:1.5}
+pre b{color:var(--amber);font-weight:600}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:17px;color:var(--mute);max-width:68ch;margin-top:12px}
+button{font:600 15px/1 Figtree,"Noto Sans KR",sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button.on,button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=text]{font:16px Figtree,"Noto Sans KR",sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:2px solid var(--line);background:var(--page);color:var(--ink);width:100%}
+input[type=range]{width:100%;accent-color:var(--blue);min-height:32px}
+.links{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.links .wrap{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px)}
+.links a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:8px}
+.links a:hover{background:var(--panel)}
+.sec{border-top:1px solid var(--line)}
+.head{display:flex;gap:16px;align-items:flex-start;margin-bottom:28px}
+.dot{flex:none;width:28px;height:28px;border-radius:50%;border:7px solid var(--blue);background:var(--bg);margin-top:6px}
+.dot.a{border-color:var(--amber)}.dot.r{border-color:var(--red)}
+.play{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
+.note{margin-top:24px;font-size:17px;max-width:70ch}
+.note b{color:var(--blue)}
+
+/* hero build pipeline */
+.hero{background:var(--hero);color:#fff}
+.hero .lead{color:#dbe6ff}
+.hero .play span{color:#dbe6ff;font-size:15px}
+.pipe{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch;margin-top:28px}
+.st{background:var(--page);color:var(--ink);border-radius:14px;padding:16px;opacity:.5;transition:opacity .3s;border:3px solid transparent}
+.st.on{opacity:1;border-color:var(--amber)}
+.st h3{margin-bottom:8px}
+.st small{display:block;font-size:13px;font-weight:800;color:var(--blue);margin-bottom:4px}
+.st ul{list-style:none;margin:0;padding:0;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.st li{padding:3px 0}
+.st p{font-size:14px;color:var(--mute)}
+.ar{align-self:center;font-size:26px;font-weight:800;color:#fff}
+.stale{display:inline-block;margin-top:8px;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--red);color:#fff}
+.fresh{display:inline-block;margin-top:8px;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#1f9d55;color:#fff}
+.cmds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin-top:28px}
+.cmd{background:rgba(255,255,255,.1);border-radius:14px;padding:16px}
+.cmd code{font-size:15px;color:#fff;font-weight:600}
+.cmd p{color:#dbe6ff;font-size:15px;margin-top:6px}
+.cmd b{display:block;font-family:Figtree,sans-serif;font-size:30px;margin-top:6px;color:var(--amber)}
+
+/* deploy */
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+.bd{padding:20px;border-radius:14px;background:var(--panel);border-top:6px solid var(--c)}
+.bd h3{margin-bottom:8px}
+.bd p{color:var(--mute)}
+.dep{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
+.dp{padding:14px;border-radius:12px;background:var(--panel);border:3px solid transparent;opacity:.5;transition:opacity .3s}
+.dp.on{opacity:1;border-color:var(--blue)}
+.dp small{display:block;font-weight:800;color:var(--blue);font-size:13px}
+.dp p{font-size:14px;margin-top:4px}
+.live{margin-top:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:16px}
+.live code{background:var(--panel);padding:6px 10px;border-radius:8px}
+.live b{color:var(--blue)}
+.once{list-style:none;counter-reset:s;margin:24px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+.once li{counter-increment:s;padding:12px 14px;border-radius:10px;border:2px solid var(--line);font-size:15px}
+.once li::before{content:counter(s);display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:800;font-size:13px;margin-right:8px}
+
+/* setup timeline */
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:13px;top:8px;bottom:8px;width:6px;border-radius:3px;background:var(--blue)}
+.tl li{position:relative;padding:0 0 22px 48px}
+.tl li::before{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:var(--bg);border:6px solid var(--blue)}
+.tl h3{font-size:17px;margin-bottom:6px}
+.tl p{color:var(--mute);font-size:15px;margin-bottom:8px}
+.cp{position:relative}
+.cp button{position:absolute;top:6px;right:6px;min-height:34px;padding:0 12px;font-size:13px;border-color:#5b6470;color:#e8edf3;background:#0f1720}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.opts span{font-size:14px;padding:4px 10px;border-radius:999px;background:var(--panel)}
+.opts b{color:var(--blue)}
+
+/* tailwind playground */
+.tw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.box{background:var(--panel);border-radius:14px;padding:18px}
+.box h3{margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chips button{min-height:40px;font-size:14px;font-family:ui-monospace,Consolas,monospace;padding:0 12px}
+.stage{display:flex;height:120px;border:2px dashed var(--line);border-radius:10px;background:var(--page)}
+.stage div{width:56px;height:44px;border-radius:8px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800}
+.stage div:nth-child(2){background:var(--amber);color:#111;height:64px}
+.stage div:nth-child(3){background:var(--red)}
+.cls{margin-top:12px}
+.bm{display:grid;place-items:center;background:var(--page);border:2px dashed var(--line);border-radius:10px;min-height:250px;padding:8px}
+.mg{background:color-mix(in srgb,var(--amber) 35%,transparent);display:inline-block}
+.pd{background:color-mix(in srgb,var(--blue) 30%,transparent);border:2px solid var(--blue);border-radius:8px;display:flex}
+.pd span{background:var(--page);border:2px solid var(--ink);border-radius:6px;padding:6px 10px;font-weight:800;font-size:14px}
+.sl{display:grid;grid-template-columns:70px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:15px;margin-top:6px}
+.sl b{font-family:ui-monospace,Consolas,monospace;font-size:14px;text-align:right}
+.key{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:14px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.ref{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin-top:24px}
+.ref div{padding:10px 12px;border-radius:10px;border:2px solid var(--line);font-size:14px}
+.ref code{display:block;font-weight:700;font-size:14px;color:var(--blue)}
+
+/* movie pick */
+.mp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:28px;align-items:start}
+.app{border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--page)}
+.abar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;background:var(--panel)}
+.abar input{flex:1 1 180px}
+.abar .chips{margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:12px}
+.mv{border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--page);text-align:left;padding:0;font:inherit;color:inherit;border-radius:12px;min-height:0}
+.mv.sel{border-color:var(--blue)}
+.post{height:86px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:22px}
+.mv div.t{padding:8px 10px;font-size:14px;line-height:1.35}
+.mv div.t b{display:block;font-size:15px}
+.mv div.t span{color:var(--mute)}
+.detail{padding:14px;border-top:2px solid var(--line)}
+.detail h3{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.heart{min-height:38px;font-size:14px}
+.heart.on{background:var(--red);border-color:var(--red);color:#fff}
+.rv{list-style:none;margin:10px 0;padding:0;font-size:14px}
+.rv li{padding:6px 0;border-bottom:1px solid var(--line)}
+.rvf{display:flex;gap:8px}
+.rvf button{flex:none}
+.empty{padding:20px;color:var(--mute);text-align:center}
+.mem{display:grid;gap:12px}
+.mm{padding:14px 16px;border-radius:12px;background:var(--panel);border-left:6px solid var(--c)}
+.mm h3{font-size:16px;margin-bottom:4px}
+.mm p{font-size:14px;color:var(--mute)}
+.mm code{color:var(--ink)}
+.refresh{width:100%;border-color:var(--red);color:var(--red)}
+.flash{animation:fl .6s ease-out}
+@keyframes fl{0%{opacity:.2}100%{opacity:1}}
+.fns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-top:24px}
+.fn{padding:12px 14px;border-radius:10px;border:2px solid var(--line);font-size:14px}
+.fn code{display:block;font-weight:700;color:var(--blue);font-size:14px}
+.fn b{color:var(--ink)}
+.stack{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.stack span{padding:6px 12px;border-radius:999px;border:2px solid var(--line);font-size:14px;font-weight:600}
+.foot{font-size:14px;color:var(--mute);padding-block:28px}
+
+@media(max-width:900px){.pipe{grid-template-columns:minmax(0,1fr)}.ar{transform:rotate(90deg);justify-self:center}.tw,.mp{grid-template-columns:minmax(0,1fr)}.dep{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<nav class="links" aria-label="섹션"><div class="wrap">
+  <a href="#top">빌드</a>
+  <a href="#deploy">배포</a>
+  <a href="#setup">개발 환경 설정</a>
+  <a href="#tailwind">TailwindCSS</a>
+  <a href="#moviepick">MOVIE PICK</a>
+</div></nav>
+
+<header class="band hero" id="top"><div class="wrap">
+  <h1>빌드는 코드를 브라우저가<br>실행할 파일로 바꾸는 일</h1>
+  <p class="lead">TypeScript, React, CSS로 작성한 코드는 그대로는 서비스할 수 없습니다. <code>npm run build</code>를 실행하면 타입 검사와 변환·압축을 거쳐 <code>dist</code> 폴더에 배포용 파일이 만들어집니다.</p>
+  <div class="play" style="margin-top:24px">
+    <button id="buildBtn">npm run build 실행</button>
+    <button id="editBtn">소스 코드 수정하기</button>
+    <span id="buildMsg">빌드 전입니다.</span>
+  </div>
+  <div class="pipe" id="pipe">
+    <div class="st"><small>src</small><h3>작성한 코드</h3><ul><li>App.tsx</li><li>main.tsx</li><li>index.css</li></ul></div>
+    <span class="ar" aria-hidden="true">→</span>
+    <div class="st"><small>tsc -b</small><h3>타입 검사</h3><p>TypeScript 타입 오류를 검사하고 컴파일합니다. 오류가 있으면 여기서 멈춥니다.</p></div>
+    <span class="ar" aria-hidden="true">→</span>
+    <div class="st"><small>vite build</small><h3>변환·최적화</h3><p>여러 파일을 하나로 합치고 압축해 배포용 파일을 만듭니다.</p></div>
+    <span class="ar" aria-hidden="true">→</span>
+    <div class="st"><small>dist</small><h3>빌드 결과물</h3><ul><li>index.html</li><li>assets/index-xxxx.js</li><li>assets/index-xxxx.css</li></ul><span id="distTag"></span></div>
+  </div>
+  <div class="cmds">
+    <div class="cmd"><code>npm run dev</code><p>개발 서버 실행, 수정하면 바로 반영</p><b>:5173</b></div>
+    <div class="cmd"><code>npm run build</code><p>배포용 파일 생성 (tsc -b &amp;&amp; vite build)</p><b>dist/</b></div>
+    <div class="cmd"><code>npm run preview</code><p>빌드 결과물을 로컬에서 확인</p><b>:4173</b></div>
+  </div>
+</div></header>
+
+<section class="band sec" id="deploy"><div class="wrap">
+  <div class="head"><span class="dot a"></span><div>
+    <h2>배포는 빌드 결과물을 누구나 접속하게 올리는 일</h2>
+    <p class="lead">Vercel을 GitHub 저장소와 연결해 두면, 코드를 push할 때마다 Vercel이 알아서 빌드하고 새 버전을 배포합니다. push 버튼을 눌러 보세요.</p>
+  </div></div>
+  <div class="duo">
+    <div class="bd" style="--c:var(--blue)"><h3>빌드 (Build)</h3><p>작성한 코드를 실제 서비스에 쓸 수 있는 형태로 변환하는 과정</p></div>
+    <div class="bd" style="--c:var(--amber)"><h3>배포 (Deployment)</h3><p>빌드된 결과물을 외부 사용자가 접근할 수 있도록 서버에 올리는 과정</p></div>
+  </div>
+  <div class="play" style="margin-top:28px"><button id="pushBtn">git push 하기</button></div>
+  <div class="dep" id="dep">
+    <div class="dp"><small>1 · 내 컴퓨터</small><p>git push origin main</p></div>
+    <div class="dp"><small>2 · GitHub</small><p>원격 저장소에 코드 반영</p></div>
+    <div class="dp"><small>3 · Vercel</small><p>변경을 감지해 npm run build</p></div>
+    <div class="dp"><small>4 · 배포 완료</small><p>새 버전이 URL에 반영</p></div>
+  </div>
+  <div class="live"><code>https://kant-cafe.vercel.app</code><span id="liveV">아직 배포된 버전이 없습니다.</span></div>
+  <ol class="once">
+    <li>GitHub에 Push</li><li>GitHub 계정으로 Vercel 로그인</li><li>Add New Project</li><li>Repository Import</li><li>설정 확인 후 Deploy</li><li>생성된 URL로 접속</li>
+  </ol>
+  <p class="note">처음 한 번만 위 6단계로 연결하면, 그 뒤로는 <b>push만 해도 자동으로 빌드와 배포</b>가 진행됩니다. URL은 예시입니다.</p>
+</div></section>
+
+<section class="band sec" id="setup"><div class="wrap">
+  <div class="head"><span class="dot"></span><div>
+    <h2>KANT UI 개발 환경은 여덟 단계로 만든다</h2>
+    <p class="lead">Vite로 React + TypeScript 프로젝트를 만들고, TailwindCSS를 붙여 빈 화면에서 시작할 준비를 합니다. 오른쪽 위 Copy로 명령어를 복사할 수 있습니다.</p>
+  </div></div>
+  <ol class="tl" id="tl"></ol>
+</div></section>
+
+<section class="band sec" id="tailwind"><div class="wrap">
+  <div class="head"><span class="dot a"></span><div>
+    <h2>Tailwind는 클래스 이름으로 바로 스타일을 준다</h2>
+    <p class="lead">CSS를 직접 작성하는 대신 미리 정의된 Utility Class를 조합합니다. 클래스를 바꿔 가며 요소가 어떻게 움직이는지 보세요.</p>
+  </div></div>
+  <div class="tw">
+    <div class="box">
+      <h3>justify · items : Flex 정렬</h3>
+      <div class="chips" id="jChips"></div>
+      <div class="chips" id="iChips"></div>
+      <div class="stage" id="stage"><div>1</div><div>2</div><div>3</div></div>
+      <pre class="cls" id="jCode"></pre>
+    </div>
+    <div class="box">
+      <h3>margin · padding · gap : 여백</h3>
+      <div class="bm"><div class="mg" id="mg"><div class="pd" id="pd"><span>A</span><span>B</span></div></div></div>
+      <div class="sl"><label for="m">margin</label><input type="range" id="m" min="0" max="8" value="4"><b id="mV">m-4</b></div>
+      <div class="sl"><label for="p">padding</label><input type="range" id="p" min="0" max="8" value="4"><b id="pV">p-4</b></div>
+      <div class="sl"><label for="g">gap</label><input type="range" id="g" min="0" max="8" value="4"><b id="gV">gap-4</b></div>
+      <div class="key"><span><i style="background:color-mix(in srgb,var(--amber) 35%,transparent)"></i>margin 요소 바깥 여백</span><span><i style="background:color-mix(in srgb,var(--blue) 30%,transparent)"></i>padding 요소 안쪽 여백</span><span><i style="border:2px solid var(--ink)"></i>gap 요소 사이 간격</span></div>
+    </div>
+  </div>
+  <div class="ref" id="ref"></div>
+</div></section>
+
+<section class="band sec" id="moviepick"><div class="wrap">
+  <div class="head"><span class="dot r"></span><div>
+    <h2>MOVIE PICK : 찜은 남고 리뷰는 사라진다</h2>
+    <p class="lead">검색하고, 장르를 고르고, 영화를 눌러 찜과 리뷰를 남긴 뒤 새로고침을 눌러 보세요. 찜 목록은 LocalStorage에 저장되어 남고, 리뷰는 React 상태에만 있어 초기화됩니다.</p>
+  </div></div>
+  <div class="mp">
+    <div class="app" id="app">
+      <div class="abar">
+        <input type="text" id="q" placeholder="영화 제목 검색" aria-label="영화 제목 검색">
+        <div class="chips" id="gChips"></div>
+      </div>
+      <div id="grid"></div>
+      <div id="detail"></div>
+    </div>
+    <div class="mem">
+      <button class="refresh" id="refBtn">새로고침 하기</button>
+      <div class="mm" style="--c:var(--blue)"><h3>LocalStorage · 찜 목록</h3><p id="lsV"></p></div>
+      <div class="mm" style="--c:var(--amber)"><h3>useState · 리뷰</h3><p id="stV"></p></div>
+      <div class="mm" style="--c:var(--red)"><h3>평균 평점 (reduce)</h3><p id="avgV"></p></div>
+    </div>
+  </div>
+  <div class="fns">
+    <div class="fn"><code>useEffect + fetch</code>화면이 처음 뜰 때 Python HTTP Server에서 영화·리뷰 데이터를 불러와 <b>로딩 → 성공 / 오류</b> 상태로 나눠 표시</div>
+    <div class="fn"><code>filter()</code>검색어와 장르에 맞는 영화만 남기기</div>
+    <div class="fn"><code>map()</code>남은 영화를 카드 컴포넌트로 하나씩 그리기, Props로 데이터 전달</div>
+    <div class="fn"><code>find()</code>클릭한 영화 하나를 찾아 상세 정보 표시</div>
+    <div class="fn"><code>reduce()</code>평점을 모두 더해 평균 평점 계산</div>
+  </div>
+  <div class="stack"><span>React</span><span>TypeScript</span><span>TailwindCSS</span><span>Vite</span><span>Python HTTP Server</span><span>Fetch API</span><span>LocalStorage</span><span>Git &amp; GitHub</span></div>
+  <p class="foot">2026-12-11 수업 복습 · 영화 제목과 평점은 예시용 샘플 데이터입니다.</p>
+</div></section>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* build pipeline */
+const sts = [...document.querySelectorAll('#pipe .st')];
+let built = false, stale = false, bt = null;
+const setStage = (n) => sts.forEach((s, i) => s.classList.toggle('on', i <= n));
+const drawDist = () => {
+  $('distTag').className = built ? (stale ? 'stale' : 'fresh') : '';
+  $('distTag').textContent = built ? (stale ? '옛날 버전 · 다시 빌드 필요' : '최신 빌드') : '';
+};
+$('buildBtn').addEventListener('click', () => {
+  clearInterval(bt);
+  let n = 0; setStage(0); $('buildMsg').textContent = '빌드 중...';
+  const done = () => { built = true; stale = false; drawDist(); $('buildMsg').textContent = 'dist 폴더에 배포용 파일이 만들어졌습니다.'; };
+  if (reduce) { setStage(3); done(); return; }
+  bt = setInterval(() => { n++; setStage(n); if (n >= 3) { clearInterval(bt); done(); } }, 700);
+});
+$('editBtn').addEventListener('click', () => {
+  if (!built) { $('buildMsg').textContent = '먼저 빌드를 실행해 보세요.'; return; }
+  stale = true; drawDist(); sts.forEach((s, i) => s.classList.toggle('on', i === 0));
+  $('buildMsg').textContent = '코드를 고쳐도 dist에는 반영되지 않습니다. 다시 빌드해야 합니다.';
+});
+
+/* deploy */
+const dps = [...document.querySelectorAll('#dep .dp')];
+let ver = 0, dt = null;
+$('pushBtn').addEventListener('click', () => {
+  clearInterval(dt);
+  let n = 0; dps.forEach((d, i) => d.classList.toggle('on', i === 0));
+  $('liveV').textContent = '배포 진행 중...';
+  const done = () => { ver++; $('liveV').innerHTML = '<b>버전 ' + ver + '</b> 배포 완료 · 접속하면 최신 코드가 보입니다.'; };
+  if (reduce) { dps.forEach((d) => d.classList.add('on')); done(); return; }
+  dt = setInterval(() => { n++; dps.forEach((d, i) => d.classList.toggle('on', i <= n)); if (n >= 3) { clearInterval(dt); done(); } }, 650);
+});
+
+/* setup timeline */
+const steps = [
+  ['프로젝트 생성', 'Vite로 React + TypeScript 템플릿 프로젝트를 만듭니다.', 'npm create vite@latest kant-ui -- --template react-ts', '<div class="opts"><span>프로젝트명 <b>kant-ui</b></span><span>Framework <b>React</b></span><span>Language <b>TypeScript</b></span><span>Oxlint <b>Yes</b></span><span>Vite DevTools <b>No</b></span></div>'],
+  ['Git 초기 설정', '저장소를 만들고 첫 커밋을 남깁니다.', 'cd kant-ui\ngit init\ngit add .\ngit commit -m "chore: Project Init"', ''],
+  ['의존성 설치', 'package.json에 적힌 패키지를 node_modules 폴더에 설치합니다.', 'npm install', ''],
+  ['TailwindCSS 설치', 'Tailwind와 Vite용 플러그인을 설치합니다.', 'npm install tailwindcss @tailwindcss/vite', ''],
+  ['Vite 플러그인 등록', 'vite.config.ts에 tailwindcss()를 추가합니다.', 'import { defineConfig } from "vite";\nimport react from "@vitejs/plugin-react";\nimport tailwindcss from "@tailwindcss/vite";\n\nexport default defineConfig({\n  plugins: [react(), tailwindcss()],\n});', ''],
+  ['CSS 초기 설정', 'src/index.css의 내용을 지우고 Tailwind를 불러옵니다.', '@import "tailwindcss";', ''],
+  ['App 초기화', 'src/App.tsx의 예제 코드를 지워 빈 화면에서 시작합니다.', 'function App() {\n  return;\n}\n\nexport default App;', ''],
+  ['개발 서버 실행', 'localhost:5173에서 화면을 확인합니다.', 'npm run dev', '']
+];
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+$('tl').innerHTML = steps.map((s, i) => '<li><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="cp"><pre>' + esc(s[2]) + '</pre><button data-c="' + i + '">Copy</button></div>' + s[3] + '</li>').join('');
+$('tl').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-c]');
+  if (!b) return;
+  try { await navigator.clipboard.writeText(steps[Number(b.dataset.c)][2]); b.textContent = '복사됨'; }
+  catch (err) { b.textContent = '복사 안 됨'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1400);
+});
+
+/* tailwind flex */
+const js = [['justify-start', 'flex-start', '시작 지점'], ['justify-center', 'center', '가운데'], ['justify-end', 'flex-end', '끝 지점'], ['justify-between', 'space-between', '양 끝 기준 균등'], ['justify-around', 'space-around', '요소 주변에 여백'], ['justify-evenly', 'space-evenly', '모든 간격 동일']];
+const is = [['items-start', 'flex-start'], ['items-center', 'center'], ['items-end', 'flex-end']];
+let jv = 3, iv = 1;
+$('jChips').innerHTML = js.map((j, i) => '<button data-j="' + i + '">' + j[0] + '</button>').join('');
+$('iChips').innerHTML = is.map((x, i) => '<button data-i="' + i + '">' + x[0] + '</button>').join('');
+const drawFlex = () => {
+  $('stage').style.justifyContent = js[jv][1];
+  $('stage').style.alignItems = is[iv][1];
+  document.querySelectorAll('[data-j]').forEach((b) => b.classList.toggle('on', Number(b.dataset.j) === jv));
+  document.querySelectorAll('[data-i]').forEach((b) => b.classList.toggle('on', Number(b.dataset.i) === iv));
+  $('jCode').innerHTML = '&lt;div className="<b>flex ' + js[jv][0] + ' ' + is[iv][0] + '</b>"&gt;\n// ' + js[jv][2] + '에 배치, 세로는 ' + is[iv][0].replace('items-', '') + ' 정렬';
+};
+$('jChips').addEventListener('click', (e) => { const b = e.target.closest('[data-j]'); if (b) { jv = Number(b.dataset.j); drawFlex(); } });
+$('iChips').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { iv = Number(b.dataset.i); drawFlex(); } });
+drawFlex();
+
+/* box model */
+const drawBox = () => {
+  const m = Number($('m').value), p = Number($('p').value), g = Number($('g').value);
+  $('mg').style.padding = (m * 4) + 'px';
+  $('pd').style.padding = (p * 4) + 'px';
+  $('pd').style.gap = (g * 4) + 'px';
+  $('mV').textContent = 'm-' + m; $('pV').textContent = 'p-' + p; $('gV').textContent = 'gap-' + g;
+};
+['m', 'p', 'g'].forEach((id) => $(id).addEventListener('input', drawBox));
+drawBox();
+
+const refs = [['flex', 'Flexbox 적용'], ['p-4', '모든 방향 안쪽 여백'], ['px-8', '좌우 안쪽 여백'], ['py-4', '상하 안쪽 여백'], ['mt-4', '위쪽 바깥 여백'], ['mx-auto', '좌우 자동 여백 (가운데 배치)'], ['gap-4', '요소 사이 간격'], ['items-center', '교차축 가운데 정렬'], ['w-full', '전체 너비 사용'], ['min-h-screen', '최소 높이를 화면 높이로'], ['rounded-lg', '모서리를 둥글게']];
+$('ref').innerHTML = refs.map((r) => '<div><code>' + r[0] + '</code>' + r[1] + '</div>').join('');
+
+/* movie pick */
+const movies = [
+  { id: 1, title: '별빛 정거장', genre: 'SF', rating: 4.5, color: '#0a5cff' },
+  { id: 2, title: '한여름의 레시피', genre: '드라마', rating: 4.0, color: '#e6261f' },
+  { id: 3, title: '마지막 추격', genre: '액션', rating: 3.5, color: '#111418' },
+  { id: 4, title: '달의 뒷면', genre: 'SF', rating: 4.2, color: '#5a3fd1' },
+  { id: 5, title: '골목 식당 이야기', genre: '드라마', rating: 4.8, color: '#c47a00' },
+  { id: 6, title: '도시의 그림자', genre: '액션', rating: 3.9, color: '#2e6f8e' }
+];
+const genres = ['전체', 'SF', '드라마', '액션', '찜 목록'];
+let q = '', gsel = '전체', sel = null;
+let saved = [2, 5];          /* LocalStorage 흉내 : 새로고침해도 유지 */
+let reviews = {};            /* useState 흉내 : 새로고침하면 초기화 */
+$('gChips').innerHTML = genres.map((g) => '<button data-g="' + g + '">' + g + '</button>').join('');
+const drawApp = () => {
+  document.querySelectorAll('[data-g]').forEach((b) => b.classList.toggle('on', b.dataset.g === gsel));
+  const shown = movies.filter((m) =>
+    m.title.includes(q) && (gsel === '전체' || (gsel === '찜 목록' ? saved.includes(m.id) : m.genre === gsel)));
+  $('grid').innerHTML = shown.length
+    ? '<div class="grid">' + shown.map((m) => '<button class="mv' + (m.id === sel ? ' sel' : '') + '" data-m="' + m.id + '"><div class="post" style="background:' + m.color + '">' + m.title.slice(0, 1) + '</div><div class="t"><b>' + m.title + '</b><span>' + m.genre + ' · 평점 ' + m.rating + (saved.includes(m.id) ? ' · 찜' : '') + '</span></div></button>').join('') + '</div>'
+    : '<p class="empty">조건에 맞는 영화가 없습니다.</p>';
+  const m = movies.find((x) => x.id === sel);
+  if (m) {
+    const rs = reviews[m.id] || [];
+    $('detail').innerHTML = '<div class="detail"><h3>' + m.title + '<button class="heart' + (saved.includes(m.id) ? ' on' : '') + '" id="heart">' + (saved.includes(m.id) ? '찜 해제' : '찜하기') + '</button></h3>' +
+      '<p style="color:var(--mute);font-size:14px">' + m.genre + ' · 평점 ' + m.rating + '</p>' +
+      '<ul class="rv">' + (rs.length ? rs.map((r) => '<li>' + esc(r) + '</li>').join('') : '<li style="color:var(--mute)">아직 리뷰가 없습니다.</li>') + '</ul>' +
+      '<form class="rvf" id="rvf"><input type="text" id="rvIn" placeholder="리뷰 작성" aria-label="리뷰 작성"><button type="submit">등록</button></form></div>';
+  } else {
+    $('detail').innerHTML = '<p class="empty" style="border-top:2px solid var(--line)">영화를 누르면 상세 정보가 여기에 나옵니다.</p>';
+  }
+  $('lsV').innerHTML = '<code>favorites = ' + JSON.stringify(saved) + '</code><br>브라우저에 저장되어 새로고침해도 유지됩니다.';
+  const n = Object.values(reviews).reduce((a, r) => a + r.length, 0);
+  $('stV').innerHTML = '리뷰 <code>' + n + '개</code> · 메모리(상태)에만 있어 새로고침하면 사라집니다.';
+  const avg = shown.length ? (shown.reduce((a, x) => a + x.rating, 0) / shown.length).toFixed(2) : '-';
+  $('avgV').innerHTML = '보이는 영화 ' + shown.length + '편의 평균 <code>' + avg + '</code>';
+};
+$('q').addEventListener('input', () => { q = $('q').value.trim(); drawApp(); });
+$('gChips').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) { gsel = b.dataset.g; drawApp(); } });
+$('app').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-m]');
+  if (c) { sel = Number(c.dataset.m); drawApp(); return; }
+  if (e.target.id === 'heart') {
+    saved = saved.includes(sel) ? saved.filter((x) => x !== sel) : [...saved, sel];
+    drawApp();
+  }
+});
+$('app').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $('rvIn').value.trim();
+  if (!v) return;
+  reviews = { ...reviews, [sel]: [...(reviews[sel] || []), v] };
+  drawApp();
+});
+$('refBtn').addEventListener('click', () => {
+  reviews = {}; sel = null; q = ''; gsel = '전체'; $('q').value = '';
+  $('app').classList.remove('flash'); void $('app').offsetWidth; $('app').classList.add('flash');
+  drawApp();
+});
+drawApp();
+}
+</script>
+</body>
+</html>
