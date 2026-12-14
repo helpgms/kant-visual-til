@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도커 복습</title>
+<meta name="claude:search" content="도커 설치부터 이미지와 컨테이너, 포트 연결, 데이터베이스 컨테이너, 자주 쓰는 명령어까지 그림과 직접 눌러 보는 시뮬레이터로 복습하는 학습 페이지입니다. 명령어 버튼을 눌러 이미지를 받고 컨테이너를 실행·정지·삭제하며 docker ps 결과를 확인합니다. 흰 바탕에 파랑과 노랑 노선색을 쓴 개념 정리 노트이자 도커 연습장입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#596270,#9aa4b2);--line:light-dark(#e2e5ea,#272d36);--panel:light-dark(#f3f5f8,#161b23);--page:light-dark(#ffffff,#1c222b);--blue:light-dark(#0a5cff,#4d8bff);--amber:#ffb400;--amb-ink:light-dark(#9a6b00,#ffb400);--red:#e6261f;--ok:#1f9d55;--hero:light-dark(#0a5cff,#0b2a66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Figtree,"Noto Sans KR",sans-serif;font-weight:800;line-height:1.15;margin:0}
+h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.01em}
+h2{font-size:clamp(26px,3.4vw,38px)}
+h3{font-size:18px}
+p{margin:0}
+code,pre{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;margin:0;padding:14px 16px;border-radius:10px;background:light-dark(#0f1720,#0a0d12);color:#e8edf3;line-height:1.5}
+pre b{color:var(--amber);font-weight:600}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:17px;color:var(--mute);max-width:68ch;margin-top:12px}
+button{font:600 15px/1 Figtree,"Noto Sans KR",sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button.on,button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input{font:16px Figtree,sans-serif;width:96px;min-height:44px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:var(--page);color:var(--ink)}
+.links{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.links .wrap{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px)}
+.links a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:8px}
+.links a:hover{background:var(--panel)}
+.sec{border-top:1px solid var(--line)}
+.head{display:flex;gap:16px;align-items:flex-start;margin-bottom:28px}
+.dot{flex:none;width:28px;height:28px;border-radius:50%;border:7px solid var(--blue);background:var(--bg);margin-top:6px}
+.dot.a{border-color:var(--amber)}.dot.r{border-color:var(--red)}
+.note{margin-top:24px;font-size:17px;max-width:70ch}
+.note b{color:var(--blue)}
+.play{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
+
+/* hero simulator */
+.hero{background:var(--hero);color:#fff}
+.hero .lead{color:#dbe6ff}
+.sim{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;margin-top:28px}
+.cmdset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}
+.cmdset button{border-radius:10px;justify-content:flex-start;text-align:left;font:600 13px/1.35 ui-monospace,Consolas,monospace;padding:10px 12px;border-color:rgba(255,255,255,.55);color:#fff;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.cmdset button small{font:400 13px "Noto Sans KR",sans-serif;color:#dbe6ff}
+.cmdset button:hover{background:rgba(255,255,255,.12)}
+.term{margin-top:12px;height:190px;overflow-y:auto;background:#0a0d12;color:#e8edf3;border-radius:12px;padding:12px 14px;font:13px/1.55 ui-monospace,Consolas,monospace}
+.term div{white-space:pre-wrap;overflow-wrap:anywhere}
+.term .c{color:var(--amber)}
+.term .e{color:#ff8a80}
+.term .o{color:#9fe0b4}
+.world{background:var(--page);color:var(--ink);border-radius:14px;padding:16px}
+.world h3{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}
+.world h3 span{font-weight:600;color:var(--mute);font-size:13px}
+.shelf{display:flex;flex-wrap:wrap;gap:10px;min-height:76px;padding:10px;border-radius:10px;background:var(--panel);margin-bottom:14px}
+.chip{width:108px;border-radius:8px 8px 4px 4px;background:var(--blue);color:#fff;padding:8px;font:700 12px/1.3 ui-monospace,Consolas,monospace;position:relative}
+.chip::after{content:"";position:absolute;left:10px;right:10px;bottom:-6px;height:6px;background:repeating-linear-gradient(90deg,var(--amber) 0 6px,transparent 6px 10px)}
+.boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;min-height:96px;padding:10px;border-radius:10px;background:var(--panel)}
+.ct{border-radius:10px;padding:10px;border:3px solid var(--line);background:var(--page);font-size:13px}
+.ct b{display:block;font-size:14px;font-family:ui-monospace,Consolas,monospace}
+.ct.up{border-color:var(--ok)}
+.st{display:inline-block;margin-top:4px;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--ink)}
+.ct.up .st{background:var(--ok);color:#fff}
+.empty{color:var(--mute);font-size:13px;align-self:center;padding:6px}
+.ps{margin-top:14px}
+.ps .tabs{display:flex;gap:8px;margin-bottom:8px}
+.ps .tabs button{min-height:36px;font:600 13px ui-monospace,Consolas,monospace;padding:0 12px}
+.ps pre{font-size:12px;min-height:74px}
+
+/* install */
+.inst{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:32px;align-items:start}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:13px;top:8px;bottom:8px;width:6px;border-radius:3px;background:var(--blue)}
+.tl li{position:relative;padding:0 0 22px 48px}
+.tl li::before{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:var(--bg);border:6px solid var(--blue)}
+.tl h3{font-size:17px;margin-bottom:6px}
+.tl p{color:var(--mute);font-size:15px;margin-bottom:8px}
+.cp{position:relative}
+.cp button{position:absolute;top:6px;right:6px;min-height:34px;padding:0 12px;font-size:13px;border-color:#5b6470;color:#e8edf3;background:#0f1720}
+.stack{display:grid;gap:6px}
+.layer{border-radius:10px;padding:14px 16px;font-weight:700;text-align:center}
+.layer small{display:block;font-weight:400;font-size:13px;color:inherit;opacity:.85}
+.l1{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:none;padding:0}
+.l1 div{background:var(--amber);color:#111;border-radius:10px;padding:12px 6px;font:700 13px ui-monospace,Consolas,monospace;text-align:center}
+.l2{background:var(--blue);color:#fff}
+.l3{background:light-dark(#2e6f8e,#24566e);color:#fff}
+.l4{background:var(--panel);border:2px solid var(--line)}
+
+/* why */
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}
+.pc{border-radius:14px;border:2px solid var(--line);padding:16px;background:var(--page)}
+.pc h3{font-size:16px;margin-bottom:10px}
+.env{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.env span{font:600 13px ui-monospace,Consolas,monospace;padding:4px 8px;border-radius:6px;background:var(--panel)}
+.env span.bad{background:var(--red);color:#fff}
+.env.box{border:3px dashed var(--blue);border-radius:10px;padding:8px}
+.res{font-weight:800}
+.res.bad{color:var(--red)}.res.ok{color:var(--ok)}
+
+/* port */
+.port{display:grid;grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr);gap:12px;align-items:center}
+.node{border-radius:14px;padding:18px;background:var(--panel);text-align:center}
+.node b{display:block;font:800 22px ui-monospace,Consolas,monospace;color:var(--blue);margin-top:6px}
+.node.ctn{border:3px dashed var(--blue);background:var(--page)}
+.node.ctn b{color:var(--amb-ink)}
+.wire{text-align:center;font:700 13px ui-monospace,Consolas,monospace;color:var(--mute)}
+.wire i{display:block;height:6px;border-radius:3px;background:var(--amber);margin:6px 0}
+.pctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
+.pctl label{font-size:15px;color:var(--mute)}
+
+/* db */
+.db{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.dbbox{border:3px solid var(--blue);border-radius:14px;padding:16px;min-height:200px;background:var(--page);transition:opacity .3s}
+.dbbox.gone{opacity:.35;border-style:dashed;border-color:var(--red)}
+.dbbox small{display:block;font:700 13px ui-monospace,Consolas,monospace;color:var(--blue);margin-bottom:10px}
+.cyl{display:flex;flex-wrap:wrap;gap:10px}
+.cyl span{padding:10px 12px;border-radius:50%/18%;background:var(--panel);border:2px solid var(--line);font:600 13px ui-monospace,Consolas,monospace}
+.tip{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--panel);border-left:6px solid var(--red);font-size:15px}
+.tip b{color:var(--red)}
+
+/* cheat */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.card{padding:18px;border-radius:14px;background:var(--panel)}
+.card h3{margin-bottom:10px;font-size:17px}
+.card ul{list-style:none;margin:0;padding:0}
+.card li{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.card li:last-child{border:0}
+.card code{display:block;font-weight:700;color:var(--blue);font-size:13.5px}
+.foot{font-size:14px;color:var(--mute);padding-block:28px}
+
+@media(max-width:900px){.sim,.inst,.db{grid-template-columns:minmax(0,1fr)}.port{grid-template-columns:minmax(0,1fr)}.wire i{width:6px;height:28px;margin:6px auto}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<nav class="links" aria-label="섹션"><div class="wrap">
+  <a href="#top">이미지와 컨테이너</a>
+  <a href="#install">설치</a>
+  <a href="#why">도커를 쓰는 이유</a>
+  <a href="#port">포트 연결</a>
+  <a href="#db">DB 컨테이너</a>
+  <a href="#cheat">명령어 모음</a>
+</div></nav>
+
+<header class="band hero" id="top"><div class="wrap">
+  <h1>이미지는 게임 칩,<br>컨테이너는 실행 중인 게임</h1>
+  <p class="lead">닌텐도 스위치에 칩을 꽂아야 게임이 실행되듯, 이미지(설계도)를 받아 실행해야 컨테이너가 생깁니다. 아래 명령어를 순서대로 눌러 보며 이미지와 컨테이너가 어떻게 생기고 사라지는지 확인하세요.</p>
+  <div class="sim">
+    <div>
+      <div class="cmdset" id="cmdset"></div>
+      <div class="term" id="term" aria-live="polite"></div>
+    </div>
+    <div class="world">
+      <h3>이미지 <span>docker images</span></h3>
+      <div class="shelf" id="shelf"></div>
+      <h3>컨테이너 <span>하나의 이미지로 여러 개도 가능</span></h3>
+      <div class="boxes" id="boxes"></div>
+      <div class="ps">
+        <div class="tabs"><button id="psRun" class="on">docker ps</button><button id="psAll">docker ps -a</button></div>
+        <pre id="psOut"></pre>
+      </div>
+    </div>
+  </div>
+</div></header>
+
+<section class="band sec" id="install"><div class="wrap">
+  <div class="head"><span class="dot a"></span><div>
+    <h2>설치는 터미널 세 줄로 끝난다</h2>
+    <p class="lead">이제는 무엇을 설치하든 터미널에서 해 봅니다. 관리자 권한으로 터미널을 열고 리눅스 환경(WSL) → Ubuntu → Docker Desktop 순서로 설치합니다.</p>
+  </div></div>
+  <div class="inst">
+    <ol class="tl" id="tl"></ol>
+    <div>
+      <div class="stack" aria-label="Windows 위에 WSL, 그 위에 Docker, 그 위에 컨테이너가 올라가는 구조">
+        <div class="layer l1"><div>ubuntu</div><div>nginx</div><div>mysql</div></div>
+        <div class="layer l2">Docker Engine<small>컨테이너를 만들고 실행</small></div>
+        <div class="layer l3">WSL 2 · Ubuntu<small>Windows 안의 리눅스 환경</small></div>
+        <div class="layer l4">Windows<small>내 컴퓨터</small></div>
+      </div>
+      <p class="note" style="font-size:15px;margin-top:14px">컨테이너는 리눅스 위에서 돌아가므로, Windows에서는 WSL로 리눅스 환경을 먼저 만들고 그 위에 도커를 올립니다.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band sec" id="why"><div class="wrap">
+  <div class="head"><span class="dot"></span><div>
+    <h2>내 환경을 통째로 넘기면 남의 PC에서도 똑같이 돈다</h2>
+    <p class="lead">내 PC에서는 잘 되던 프로젝트가 다른 사람 PC에서는 버전이 달라 오류가 납니다. 도커로 환경을 컨테이너화해서 넘기면 받는 사람도 같은 환경에서 실행합니다.</p>
+  </div></div>
+  <div class="play"><button id="whyBtn" aria-pressed="false">도커로 감싸기</button></div>
+  <div class="why" id="whyOut"></div>
+</div></section>
+
+<section class="band sec" id="port"><div class="wrap">
+  <div class="head"><span class="dot a"></span><div>
+    <h2>-p 외부:내부 로 바깥과 컨테이너를 잇는다</h2>
+    <p class="lead">컨테이너 안의 웹서버는 컨테이너 내부 포트에서 동작합니다. <code>-p</code> 옵션으로 내 컴퓨터의 포트와 연결해야 브라우저나 curl로 접속할 수 있습니다. 외부 포트를 바꿔 보세요.</p>
+  </div></div>
+  <div class="pctl"><label for="ext">외부 포트</label><input id="ext" type="number" value="8080" min="1" max="65535"><label>내부 포트 80 (nginx 기본)</label></div>
+  <div class="port">
+    <div class="node">내 컴퓨터 · 브라우저<b id="extV">localhost:8080</b></div>
+    <div class="wire" id="wireV"><i></i>8080 → 80<i></i></div>
+    <div class="node ctn">my-web 컨테이너 (nginx)<b>:80</b></div>
+  </div>
+  <pre style="margin-top:20px" id="portCode"></pre>
+</div></section>
+
+<section class="band sec" id="db"><div class="wrap">
+  <div class="head"><span class="dot r"></span><div>
+    <h2>컨테이너를 지우면 안의 데이터도 사라진다</h2>
+    <p class="lead">MySQL도 컨테이너로 바로 띄울 수 있습니다. 데이터베이스를 만들어 보고, 컨테이너를 삭제한 뒤 다시 만들어 보세요.</p>
+  </div></div>
+  <div class="db">
+    <div>
+      <div class="play"><button id="dbAdd">CREATE DATABASE 하기</button><button id="dbRm">docker rm -f my-sql</button><button id="dbRun">docker run 다시 하기</button></div>
+      <div class="dbbox" id="dbBox"><small>my-sql · mysql:8.4 · 3306:3306</small><div class="cyl" id="dbList"></div></div>
+      <p class="tip" id="dbMsg"></p>
+    </div>
+    <pre>docker run -d --name my-sql \
+  -e MYSQL_ROOT_PASSWORD=1234 \
+  -p 3306:3306 mysql:8.4
+
+<b># 접속 (비밀번호 입력, 잘못 치면 Ctrl + U로 지우기)</b>
+docker exec -it my-sql mysql -uroot -p
+
+<b># SQL은 대문자로</b>
+SHOW DATABASES;
+
+<b># PostgreSQL 접속 · 나갈 때는 \q</b>
+docker exec -it my-pg psql -U postgres</pre>
+  </div>
+</div></section>
+
+<section class="band sec" id="cheat"><div class="wrap">
+  <div class="head"><span class="dot"></span><div><h2>자주 쓰는 명령어</h2></div></div>
+  <div class="cards" id="cards"></div>
+  <p class="foot">2026-11-12 수업 복습 · 비밀번호 1234와 포트 번호는 실습용 예시입니다.</p>
+</div></section>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+
+/* simulator */
+let images = [], ctrs = [], psMode = 'run';
+const cmds = [
+  { c: 'docker pull ubuntu:24.04', d: '이미지 받아오기 (칩 사 오기)', run: () => pull('ubuntu:24.04') },
+  { c: 'docker run -it --name my-ubuntu ubuntu:24.04 bash', d: '컨테이너 만들고 안으로 들어가기', run: () => create('my-ubuntu', 'ubuntu:24.04', true) },
+  { c: 'docker stop my-ubuntu', d: '컨테이너 멈추기', run: () => stop('my-ubuntu') },
+  { c: 'docker start -ai my-ubuntu', d: '멈춘 컨테이너 다시 켜고 들어가기', run: () => start('my-ubuntu') },
+  { c: 'docker run -d --name my-web -p 8080:80 nginx', d: '웹서버 실행 (이미지가 없으면 자동으로 pull)', run: () => create('my-web', 'nginx', false) },
+  { c: 'docker rm -f my-ubuntu', d: '컨테이너 강제 삭제', run: () => rm('my-ubuntu') },
+  { c: 'docker rmi ubuntu:24.04', d: '이미지 삭제', run: () => rmi('ubuntu:24.04') }
+];
+const log = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; $('term').appendChild(d); $('term').scrollTop = $('term').scrollHeight; };
+const pull = (img) => {
+  if (images.includes(img)) { log('o', img + ' : Image is up to date'); return; }
+  images.push(img); log('o', 'Pulling ' + img + ' ... Downloaded newer image for ' + img);
+};
+const create = (name, img, it) => {
+  if (ctrs.some((x) => x.name === name)) { log('e', 'Error : 이름 "' + name + '"인 컨테이너가 이미 있습니다. start로 다시 켜거나 rm으로 지우세요.'); return; }
+  if (!images.includes(img)) { log('o', "Unable to find image '" + img + "' locally → 자동으로 pull"); pull(img); }
+  ctrs.push({ name, img, up: true });
+  log('o', it ? 'root@' + name + ':/# (컨테이너 안으로 들어왔습니다)' : name + ' 컨테이너가 백그라운드(-d)에서 실행 중');
+};
+const find = (name) => ctrs.find((x) => x.name === name);
+const stop = (name) => { const x = find(name); if (!x) { log('e', 'Error : No such container: ' + name); return; } x.up = false; log('o', name + ' 정지 (docker ps에서는 안 보이고 ps -a에서 보임)'); };
+const start = (name) => { const x = find(name); if (!x) { log('e', 'Error : No such container: ' + name); return; } x.up = true; log('o', 'root@' + name + ':/# (다시 들어왔습니다)'); };
+const rm = (name) => { if (!find(name)) { log('e', 'Error : No such container: ' + name); return; } ctrs = ctrs.filter((x) => x.name !== name); log('o', name + ' 삭제 완료'); };
+const rmi = (img) => {
+  if (!images.includes(img)) { log('e', 'Error : No such image: ' + img); return; }
+  const using = ctrs.find((x) => x.img === img);
+  if (using) { log('e', 'Error : ' + using.name + ' 컨테이너가 이 이미지를 쓰고 있어 삭제할 수 없습니다. 컨테이너를 먼저 지우세요.'); return; }
+  images = images.filter((x) => x !== img); log('o', 'Untagged: ' + img);
+};
+$('cmdset').innerHTML = cmds.map((x, i) => '<button data-k="' + i + '">' + x.c + '<small>' + x.d + '</small></button>').join('');
+const drawWorld = () => {
+  $('shelf').innerHTML = images.length ? images.map((x) => '<div class="chip">' + x + '</div>').join('') : '<span class="empty">받아 온 이미지가 없습니다</span>';
+  $('boxes').innerHTML = ctrs.length ? ctrs.map((x) => '<div class="ct' + (x.up ? ' up' : '') + '"><b>' + x.name + '</b>' + x.img + '<br><span class="st">' + (x.up ? 'Up · 실행 중' : 'Exited · 정지') + '</span></div>').join('') : '<span class="empty">컨테이너가 없습니다</span>';
+  const rows = ctrs.filter((x) => psMode === 'all' || x.up);
+  $('psOut').textContent = 'NAMES        IMAGE          STATUS\n' + (rows.length ? rows.map((x) => x.name.padEnd(13) + x.img.padEnd(15) + (x.up ? 'Up' : 'Exited')).join('\n') : '(목록 없음)');
+  $('psRun').classList.toggle('on', psMode === 'run');
+  $('psAll').classList.toggle('on', psMode === 'all');
+};
+$('cmdset').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-k]');
+  if (!b) return;
+  const k = cmds[Number(b.dataset.k)];
+  log('c', '$ ' + k.c); k.run(); drawWorld();
+});
+$('psRun').addEventListener('click', () => { psMode = 'run'; drawWorld(); });
+$('psAll').addEventListener('click', () => { psMode = 'all'; drawWorld(); });
+log('o', '명령어 버튼을 위에서부터 눌러 보세요.');
+drawWorld();
+
+/* install */
+const steps = [
+  ['리눅스 환경(WSL) 설치', '관리자 권한 터미널에서 실행합니다. 설치 후 컴퓨터를 재시작해야 적용됩니다.', 'wsl --install'],
+  ['Ubuntu 설치', '사용할 리눅스 배포판으로 Ubuntu를 지정해 설치합니다.', 'wsl --install -d Ubuntu'],
+  ['Docker Desktop 설치', 'winget(Windows 패키지 관리자)으로 도커 데스크탑을 설치합니다.', 'winget install Docker.DockerDesktop'],
+  ['설치 확인', '버전이 출력되면 설치가 끝난 것입니다.', 'docker --version']
+];
+$('tl').innerHTML = steps.map((s, i) => '<li><h3>' + s[0] + '</h3><p>' + s[1] + '</p><div class="cp"><pre>' + s[2] + '</pre><button data-c="' + i + '">Copy</button></div></li>').join('');
+$('tl').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-c]');
+  if (!b) return;
+  try { await navigator.clipboard.writeText(steps[Number(b.dataset.c)][2]); b.textContent = '복사됨'; }
+  catch (err) { b.textContent = '복사 안 됨'; }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1400);
+});
+
+/* why */
+let boxed = false;
+const drawWhy = () => {
+  $('whyBtn').setAttribute('aria-pressed', String(boxed));
+  $('whyBtn').textContent = boxed ? '도커 없이 보기' : '도커로 감싸기';
+  const mine = ['Node 22', 'Python 3.12', 'MySQL 8.4'];
+  const other = boxed ? mine : ['Node 18', 'Python 3.9', 'MySQL 5.7'];
+  const env = (list, ref) => '<div class="env' + (boxed ? ' box' : '') + '">' + list.map((x, i) => '<span class="' + (!boxed && ref && x !== ref[i] ? 'bad' : '') + '">' + x + '</span>').join('') + '</div>';
+  $('whyOut').innerHTML =
+    '<div class="pc"><h3>내 PC</h3>' + env(mine) + '<p class="res ok">실행 성공</p></div>' +
+    '<div class="pc"><h3>팀원 PC</h3>' + env(other, mine) + (boxed ? '<p class="res ok">같은 컨테이너라 실행 성공</p>' : '<p class="res bad">버전이 달라 오류 발생</p>') + '</div>';
+};
+$('whyBtn').addEventListener('click', () => { boxed = !boxed; drawWhy(); });
+drawWhy();
+
+/* port */
+const drawPort = () => {
+  const v = parseInt($('ext').value, 10);
+  const p = v > 0 && v < 65536 ? v : 8080;
+  $('extV').textContent = 'localhost:' + p;
+  $('wireV').innerHTML = '<i></i>' + p + ' → 80<i></i>';
+  $('portCode').innerHTML = '<b># 웹서버 컨테이너 실행</b>\ndocker run -d --name my-web -p ' + p + ':80 nginx\n\n<b># 접속 확인</b>\ncurl localhost:' + p + '\n\n<b># 포트가 떠 있는지 확인</b>\nnetstat -ano | grep :' + p + '\n\n<b># 로그 계속 보기 (모니터링)</b>\ndocker logs -f my-web';
+};
+$('ext').addEventListener('input', drawPort);
+drawPort();
+
+/* db */
+let dbs = ['information_schema', 'mysql'], alive = true, n = 0;
+const drawDb = (msg) => {
+  $('dbBox').classList.toggle('gone', !alive);
+  $('dbList').innerHTML = alive ? dbs.map((x) => '<span>' + x + '</span>').join('') : '<span style="border-style:dashed">컨테이너 없음</span>';
+  $('dbMsg').innerHTML = msg;
+  $('dbAdd').disabled = !alive; $('dbRm').disabled = !alive; $('dbRun').disabled = alive;
+};
+$('dbAdd').addEventListener('click', () => { n++; dbs.push('kant_db' + n); drawDb('<b>SHOW DATABASES;</b> 로 확인하면 kant_db' + n + '가 보입니다.'); });
+$('dbRm').addEventListener('click', () => { alive = false; drawDb('<b>컨테이너 삭제.</b> 안에 있던 데이터베이스도 함께 사라졌습니다.'); });
+$('dbRun').addEventListener('click', () => { alive = true; dbs = ['information_schema', 'mysql']; n = 0; drawDb('<b>새 컨테이너.</b> 같은 이미지로 다시 만들었지만 전에 만든 데이터베이스는 없습니다.'); });
+drawDb('<b>시작.</b> 데이터베이스를 만들어 보세요.');
+
+/* cheat sheet */
+const groups = [
+  ['이미지', [['docker pull 이미지', '이미지 받아오기'], ['docker images', '이미지 목록 (docker image ls)'], ['docker rmi 아이디', '이미지 삭제']]],
+  ['컨테이너 실행', [['docker run 이미지', '이미지로 컨테이너 생성·실행'], ['docker run -it --name 이름 ubuntu:24.04 bash', '이름을 지정하고 터미널로 들어가기'], ['docker run -d -p 외부:내부 이미지', '백그라운드 실행, 포트 연결']]],
+  ['확인', [['docker ps', '실행 중인 컨테이너'], ['docker ps -a', '정지된 것까지 전체'], ['docker logs -f 이름', '로그 계속 보기']]],
+  ['다시 들어가기', [['docker start 이름', '정지된 컨테이너 켜기'], ['docker exec -it 이름 bash', '실행 중인 컨테이너에 들어가기 (it : 상호작용)'], ['docker start -ai 이름', '켜면서 바로 들어가기']]],
+  ['정지·삭제', [['docker stop 이름', '컨테이너 멈추기'], ['docker rm 아이디', '컨테이너 삭제'], ['docker rm -f 아이디', '실행 중이어도 강제 삭제']]],
+  ['컨테이너 안에서', [['cat /etc/os-release', '운영체제 정보 확인'], ['apt update', '패키지 목록 갱신 (처음엔 아무것도 없음)'], ['echo "# Hello Docker" > README.md', '파일 만들기']]]
+];
+$('cards').innerHTML = groups.map((g) => '<div class="card"><h3>' + g[0] + '</h3><ul>' + g[1].map((r) => '<li><code>' + r[0] + '</code>' + r[1] + '</li>').join('') + '</ul></div>').join('');
+}
+</script>
+</body>
+</html>
