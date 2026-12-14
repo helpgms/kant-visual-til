@@ -1,0 +1,11 @@
+# KANT Visual TIL
+
+수업에서 배운 개념을 그림과 직접 눌러 보는 예시로 정리한 시각 복습 페이지 모음
+
+**바로 보기** : https://helpgms.github.io/kant-visual-til/
+
+## 목차
+
+| 날짜 | 주제 |
+| --- | --- |
+| [2026-12-14](2026-12-14/) | MPA·SPA, CSR·SSR, Next.js 라우팅, Server·Client Component |
