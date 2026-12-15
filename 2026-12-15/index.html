@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>폼에서 DB까지 복습</title>
+<meta name="claude:search" content="Fragment, form GET과 POST, Server Action과 useActionState, next/image 옵션, Supabase PostgreSQL 연결(pg Pool, SSL 인증서, .env.local, Route Handler)을 직접 눌러 보며 복습하는 학습 페이지입니다. 글쓰기 폼을 제출해 pending 상태와 서버 터미널 출력을 보고, DB 연결 확인 API를 호출해 ECONNREFUSED 오류를 재현합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#596270,#9aa4b2);--line:light-dark(#e2e5ea,#272d36);--panel:light-dark(#f3f5f8,#161b23);--page:light-dark(#ffffff,#1c222b);--blue:light-dark(#0a5cff,#4d8bff);--amber:#ffb400;--amberInk:light-dark(#9a6b00,#ffb400);--red:#e6261f;--green:light-dark(#0f8a4a,#3ccf7f);--hero:light-dark(#0a5cff,#0b2a66)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Figtree,"Noto Sans KR",sans-serif;font-weight:800;line-height:1.15;margin:0}
+h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.01em}
+h2{font-size:clamp(26px,3.4vw,38px)}
+h3{font-size:18px}
+p{margin:0}
+code,pre{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;margin:0;padding:14px 16px;border-radius:10px;background:light-dark(#0f1720,#0a0d12);color:#e8edf3;line-height:1.5}
+pre b{color:var(--amber);font-weight:600}
+pre i{color:#8fa1b6;font-style:normal}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:17px;color:var(--mute);max-width:68ch;margin-top:12px}
+button{font:600 15px/1 Figtree,"Noto Sans KR",sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible,label:focus-within{outline:3px solid var(--amber);outline-offset:2px}
+button[aria-pressed=true],button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=text],textarea{font:16px Figtree,"Noto Sans KR",sans-serif;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--page);color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;font-weight:600;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--blue)}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+
+/* nav */
+.links{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.links .wrap{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px)}
+.links a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:8px}
+.links a:hover{background:var(--panel)}
+
+/* hero */
+.hero{background:var(--hero);color:#fff}
+.hero .lead{color:#dbe6ff}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px;margin-top:32px}
+.tag{display:inline-block;font-weight:800;font-size:15px;margin-bottom:8px}
+.hero .tag{color:var(--amber)}
+.br{border-radius:14px;overflow:hidden;background:var(--page);color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:light-dark(#e6e9ee,#262d38)}
+.bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}
+.bar i+i{background:#febc2e}.bar i+i+i{background:#28c840}
+.url{flex:1;margin-left:6px;background:var(--page);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scr{padding:18px 20px}
+.pf{display:grid;gap:10px}
+.pf label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.pf .save{border-color:var(--blue);color:var(--blue);justify-self:start}
+.state{min-height:26px;font-weight:700;color:var(--green)}
+.term{border-radius:14px;background:light-dark(#0f1720,#0a0d12);color:#e8edf3;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.term .tt{padding:10px 14px;font-size:13px;font-weight:700;background:#1d2734;color:#9fb0c3}
+.term ol{list-style:none;margin:0;padding:12px 14px;min-height:150px;max-height:220px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.term li{padding:2px 0}
+.term li b{color:var(--amber);font-weight:600}
+.term li.err{color:#ff8a84}
+.term li.ok{color:#7fe0a6}
+.hctl{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;margin-top:18px;font-size:15px;color:#dbe6ff}
+.hctl .chk input{accent-color:var(--amber)}
+.hctl b{color:#fff;font-size:22px;font-family:Figtree,sans-serif}
+
+/* line stations */
+.line{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;list-style:none;margin:28px 0 0;padding:0;position:relative}
+.line li{position:relative;padding:34px 10px 0 0;font-size:14px;line-height:1.4;color:#dbe6ff;opacity:.55;transition:opacity .25s}
+.line li::before{content:"";position:absolute;top:12px;left:0;right:0;height:6px;background:rgba(255,255,255,.3)}
+.line li::after{content:"";position:absolute;top:3px;left:0;width:24px;height:24px;border-radius:50%;background:var(--hero);border:6px solid rgba(255,255,255,.45)}
+.line li b{display:block;color:#fff;font-size:15px}
+.line li small{display:inline-block;font-size:12px;font-weight:800;padding:1px 8px;border-radius:999px;margin-bottom:4px}
+.line li small.s{background:#fff;color:#0a3aa8}
+.line li small.c{background:var(--amber);color:#111}
+.line li.on{opacity:1}
+.line li.on::before{background:var(--amber)}
+.line li.on::after{border-color:var(--amber)}
+
+/* sections */
+.sec{border-top:1px solid var(--line)}
+.head{display:flex;gap:16px;align-items:flex-start;margin-bottom:28px}
+.dot{flex:none;width:28px;height:28px;border-radius:50%;border:7px solid var(--blue);background:var(--bg);margin-top:6px}
+.dot.a{border-color:var(--amber)}
+.dot.r{border-color:var(--red)}
+.dot.g{border-color:var(--green)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.cap{font-size:13px;font-weight:800;color:var(--mute);margin-bottom:6px;display:block}
+.note{margin-top:22px;font-size:17px;max-width:72ch}
+.note b{color:var(--blue)}
+.warn{margin-top:20px;padding:16px 18px;border-radius:12px;background:var(--panel);border-left:6px solid var(--red);font-size:16px}
+.warn b{color:var(--red)}
+
+/* fragment DOM */
+.dom{background:var(--panel);border-radius:14px;padding:16px;font-family:ui-monospace,Consolas,monospace;font-size:15px;min-height:200px}
+.dom div{padding:5px 8px;border-radius:8px;margin:3px 0}
+.dom .x{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red);font-weight:700}
+.dom .extra{outline:2px dashed var(--red);outline-offset:-2px}
+.dom .k{color:var(--blue);font-weight:700}
+.dom small{font-family:Figtree,"Noto Sans KR",sans-serif;color:var(--mute);font-size:13px;margin-left:8px}
+
+/* get post */
+.req{display:grid;gap:14px}
+.fm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.fm label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.urlbar{font-family:ui-monospace,Consolas,monospace;font-size:14px;padding:12px 14px;border-radius:10px;background:var(--panel);overflow-wrap:anywhere;min-height:46px}
+.urlbar mark{background:color-mix(in srgb,var(--red) 22%,transparent);color:var(--ink);border-radius:4px;padding:0 2px}
+.wire{font-family:ui-monospace,Consolas,monospace;font-size:14px;padding:12px 14px;border-radius:10px;border:2px dashed var(--line);overflow-wrap:anywhere;min-height:46px}
+.wire.lock{color:var(--green)}
+.wire.open{color:var(--red)}
+
+/* formdata steps */
+.fd{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.fd li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px);gap:12px;align-items:center;padding:12px 14px;border-radius:10px;background:var(--panel)}
+.fd li code{font-size:14px}
+.fd li span{font-family:ui-monospace,Consolas,monospace;font-size:14px;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.fd li span.n{color:var(--red)}
+.fd li span.s{color:var(--green)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th,.tbl td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{font-size:13px;color:var(--mute)}
+
+/* image */
+.gal{height:300px;overflow-y:auto;border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--page)}
+.gal .im{height:130px;border-radius:10px;margin-bottom:12px;display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--mute);background:repeating-linear-gradient(45deg,var(--panel) 0 10px,transparent 10px 20px);border:2px dashed var(--line);transition:background .3s}
+.gal .im.ld{background:linear-gradient(135deg,var(--blue),var(--amber));color:#fff;border-style:solid;border-color:transparent}
+.meter{display:flex;gap:6px;margin-top:12px}
+.meter i{flex:1;height:10px;border-radius:5px;background:var(--line)}
+.meter i.ld{background:var(--blue)}
+.cnt{font-size:15px;font-weight:600;color:var(--mute);margin-top:10px}
+.cnt b{font-size:26px;color:var(--ink);font-family:Figtree,sans-serif}
+
+/* supabase */
+.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:stretch}
+.st{border-radius:14px;padding:14px;background:var(--panel);border-top:6px solid var(--c,var(--blue));font-size:14px;transition:outline-color .2s;outline:3px solid transparent;outline-offset:2px}
+.st h3{font-size:16px;margin-bottom:6px}
+.st code{font-size:13px}
+.st.hit{outline-color:var(--c,var(--blue))}
+.st.bad{outline-color:var(--red)}
+.st.off{opacity:.45}
+.res{margin-top:18px}
+.pool{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pool i{width:46px;height:46px;border-radius:10px;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;color:var(--mute)}
+.pool i.use{background:var(--blue);border-color:var(--blue);color:#fff}
+.queue{display:flex;gap:6px;flex-wrap:wrap;min-height:30px;margin-top:10px}
+.queue i{font-style:normal;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--amber) 30%,transparent)}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.steps li{counter-increment:s;padding:14px;border-radius:12px;background:var(--panel);font-size:14px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font-weight:800;margin-bottom:8px}
+.steps li b{display:block;font-size:15px;margin-bottom:4px}
+
+/* notes */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px}
+.card{padding:20px;border-radius:14px;background:var(--panel)}
+.card h3{margin-bottom:8px}
+.card p{font-size:15px;color:var(--mute)}
+.foot{font-size:14px;color:var(--mute);padding-block:28px}
+
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}.map{grid-template-columns:repeat(2,minmax(0,1fr))}.line{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}.fd li{grid-template-columns:minmax(0,1fr)}.fd li span{text-align:left}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<nav class="links" aria-label="섹션"><div class="wrap">
+  <a href="#top">글쓰기 폼 실험</a>
+  <a href="#fragment">Fragment</a>
+  <a href="#getpost">GET vs POST</a>
+  <a href="#action">Server Action</a>
+  <a href="#image">next/image</a>
+  <a href="#supabase">Supabase 연결</a>
+  <a href="#notes">알아 둘 것</a>
+</div></nav>
+
+<header class="band hero" id="top"><div class="wrap">
+  <h1>저장 버튼을 누르면<br>서버 함수가 실행된다</h1>
+  <p class="lead">오늘 만든 글쓰기 폼을 그대로 재현했어요. 저장을 눌러 버튼이 잠기는 동안(pending) 서버 터미널에 무엇이 찍히는지 보세요. 아래 노선은 폼 제출이 지나가는 순서예요.</p>
+  <div class="duo">
+    <div>
+      <span class="tag">component/PostForm.tsx (Client)</span>
+      <div class="br"><div class="bar"><i></i><i></i><i></i><div class="url">localhost:3000/post</div></div>
+        <form class="scr pf" id="pf" novalidate>
+          <label>제목 <input type="text" name="title" id="pTitle" value="오늘의 TIL"></label>
+          <label>내용 <textarea name="content" id="pContent">Server Action 배움</textarea></label>
+          <button type="submit" class="save" id="pSave">저장</button>
+          <p class="state" id="pState" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+    <div>
+      <span class="tag">서버 터미널 (npm run dev)</span>
+      <div class="term"><div class="tt">console.log는 브라우저가 아니라 여기에 찍혀요</div><ol id="pLog"></ol></div>
+    </div>
+  </div>
+  <div class="hctl">
+    <label class="chk"><input type="checkbox" id="pGuard" checked> <code>disabled={pending}</code> 켜기</label>
+    <span>서버 함수 실행 횟수 <b id="pCount">0</b></span>
+    <span id="pHint">체크를 끄고 저장을 빠르게 여러 번 눌러 보세요.</span>
+  </div>
+  <ol class="line" id="pLine">
+    <li><small class="s">Server</small><b>page.tsx</b><code>createPost</code>를 props로 넘김</li>
+    <li><small class="c">Client</small><b>PostForm</b><code>useActionState</code>로 formAction 생성</li>
+    <li><small class="s">Server</small><b>createPost 실행</b>FormData를 받아 처리 (POST)</li>
+    <li><small class="c">Client</small><b>state 표시</b>return한 문자열이 화면에</li>
+  </ol>
+</div></header>
+
+<section class="band sec" id="fragment"><div class="wrap">
+  <div class="head"><span class="dot"></span><div><h2>Fragment : 묶되 DOM에는 남기지 않기</h2>
+  <p class="lead">return의 최상위 요소는 하나여야 해요. 세 가지 방법으로 묶어 보고, 실제 DOM에 무엇이 생기는지 비교하세요.</p></div></div>
+  <div class="seg" id="fgSeg">
+    <button data-f="none">안 묶기</button><button data-f="div">div로 묶기</button><button data-f="frag">&lt;&gt;로 묶기</button>
+  </div>
+  <div class="two">
+    <div><span class="cap">app/error.tsx 의 return</span><pre id="fgCode"></pre></div>
+    <div><span class="cap">브라우저 DOM</span><div class="dom" id="fgDom"></div></div>
+  </div>
+  <p class="note" id="fgNote"></p>
+</div></section>
+
+<section class="band sec" id="getpost"><div class="wrap">
+  <div class="head"><span class="dot a"></span><div><h2>form의 GET과 POST</h2>
+  <p class="lead">값을 입력하고 보내 보세요. GET은 주소창에, POST는 요청 본문(body)에 담겨요. 그리고 오가는 길 중간에서 누군가 엿본다면 어떻게 보이는지도 확인해 보세요.</p></div></div>
+  <div class="seg" id="gpSeg"><button data-m="get">method="get" (기본값)</button><button data-m="post">method="post"</button></div>
+  <div class="req">
+    <div class="fm">
+      <label>userId <input type="text" id="gId" value="min"></label>
+      <label>email <input type="text" id="gMail" value="min@test.com"></label>
+      <label>password <input type="text" id="gPw" value="1234"></label>
+    </div>
+    <div><span class="cap">주소창</span><div class="urlbar" id="gUrl"></div></div>
+    <div><span class="cap">요청 본문 (개발자 도구 Network 탭)</span><div class="urlbar" id="gBody"></div></div>
+    <div>
+      <span class="cap">오가는 길 중간에서 엿본 모습</span>
+      <label class="chk"><input type="checkbox" id="gHttps"> HTTPS 사용</label>
+      <div class="wire" id="gWire"></div>
+    </div>
+  </div>
+  <div class="warn"><b>POST = 안전? 아니에요.</b> POST는 주소창에 안 보일 뿐이고 Network 탭에서는 그대로 보여요. 오가는 내용을 암호화하는 건 <b>HTTPS</b>예요. GET은 주소가 기록·로그에 남으니 비밀번호 같은 값에 쓰면 안 돼요.</div>
+</div></section>
+
+<section class="band sec" id="action"><div class="wrap">
+  <div class="head"><span class="dot"></span><div><h2>Server Action과 useActionState</h2>
+  <p class="lead"><code>"use server"</code> 파일의 함수는 서버에서만 실행돼요. 폼 값은 FormData로 넘어오고, 꺼낼 때는 항상 문자열로 맞춰요.</p></div></div>
+  <div class="two">
+    <div>
+      <span class="cap">String(formData.get("title") || "").trim() 단계별로 보기</span>
+      <div class="seg" id="fdSeg">
+        <button data-v="text">"  오늘의 TIL  "</button><button data-v="space">"   " (공백만)</button><button data-v="null">입력칸 없음 (null)</button>
+      </div>
+      <ol class="fd" id="fdList"></ol>
+      <p class="note" id="fdNote"></p>
+    </div>
+    <div>
+      <span class="cap">app/post/action.ts</span>
+<pre><b>"use server";</b>
+
+export async function createPost(
+  <b>_prev</b>: string,      <i>// 이전 결과 (안 쓰지만 자리 필요)</i>
+  formData: FormData,
+): <b>Promise&lt;string&gt;</b> {
+  const title = String(formData.get("title") || "").trim();
+  console.log(title);    <i>// 서버 터미널에 출력</i>
+  return "서버전송 완료"; <i>// → state</i>
+}</pre>
+      <table class="tbl" style="margin-top:16px">
+        <tr><th>useActionState 반환값</th><th>뜻</th></tr>
+        <tr><td><code>state</code></td><td>서버 함수가 return한 값. 처음엔 초기값 <code>""</code></td></tr>
+        <tr><td><code>formAction</code></td><td><code>&lt;form action={formAction}&gt;</code>에 넣는 함수 (따옴표 X)</td></tr>
+        <tr><td><code>pending</code></td><td>실행 중이면 true → <code>disabled</code>로 중복 제출 방지</td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="note"><b>예외 하나:</b> 서버에서 클라이언트로 함수를 props로 넘길 수 없지만, Server Action은 넘길 수 있어요. 그래서 <code>page.tsx</code>(서버)가 <code>&lt;PostForm action={createPost} /&gt;</code>로 넘겨요.</p>
+</div></section>
+
+<section class="band sec" id="image"><div class="wrap">
+  <div class="head"><span class="dot a"></span><div><h2>next/image : lazy와 eager</h2>
+  <p class="lead">상자 안을 스크롤해 보세요. <code>lazy</code>(기본값)는 화면 가까이 온 이미지만 불러오고, <code>eager</code>는 보이든 말든 처음에 다 불러와요.</p></div></div>
+  <div class="two">
+    <div>
+      <div class="seg" id="imSeg"><button data-l="lazy">loading="lazy" (기본)</button><button data-l="eager">loading="eager"</button></div>
+      <div class="gal" id="gal"></div>
+      <div class="meter" id="meter"></div>
+      <p class="cnt">불러온 이미지 <b id="imCnt">0</b> / 8</p>
+    </div>
+    <div>
+      <table class="tbl">
+        <tr><th>옵션</th><th>언제</th></tr>
+        <tr><td><code>width</code> <code>height</code></td><td>자리를 미리 잡아 화면 밀림 방지 (fill 아니면 필수)</td></tr>
+        <tr><td><code>loading="eager"</code></td><td>첫 화면 위쪽 이미지</td></tr>
+        <tr><td><code>preload</code></td><td>첫 화면의 가장 큰 이미지 (Next 16, 예전 <code>priority</code>)</td></tr>
+        <tr><td><code>fill</code> + <code>sizes</code></td><td>부모 크기에 꽉 채우기. 부모에 <code>position: relative</code></td></tr>
+        <tr><td><code>quality</code></td><td>압축 품질 1~100 (기본 75)</td></tr>
+        <tr><td><code>placeholder="blur"</code></td><td>로딩 중 흐릿한 미리보기</td></tr>
+      </table>
+      <p class="note">외부 주소 이미지는 <code>next.config.ts</code>의 <code>images.remotePatterns</code>에 도메인을 등록해야 해요.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band sec" id="supabase"><div class="wrap">
+  <div class="head"><span class="dot g"></span><div><h2>Supabase DB 연결과 /api/db-check</h2>
+  <p class="lead">설정을 켜고 끈 다음 <code>GET /api/db-check</code>를 보내 보세요. 오늘 만난 <code>ECONNREFUSED ::1:5432</code> 오류도 그대로 재현돼요.</p></div></div>
+  <div class="seg">
+    <label class="chk"><input type="checkbox" id="sUrl" checked> .env.local에 DATABASE_URL</label>
+    <label class="chk"><input type="checkbox" id="sCa" checked> DATABASE_CA_PATH + certs/ 인증서</label>
+    <label class="chk"><input type="checkbox" id="sRestart" checked> 수정 후 npm run dev 재시작</label>
+    <button id="sGo" style="border-color:var(--green);color:var(--green)">GET /api/db-check</button>
+  </div>
+  <div class="map" id="sMap">
+    <div class="st" data-s="env" style="--c:var(--amber)"><h3>.env.local</h3><code>DATABASE_URL=postgresql://...</code><br><code>DATABASE_CA_PATH=./certs/...crt</code></div>
+    <div class="st" data-s="route"><h3>route.ts</h3><code>await connection()</code><br><code>pool.query("SELECT NOW()")</code></div>
+    <div class="st" data-s="pool"><h3>lib/db.ts</h3><code>import "server-only"</code><br><code>new Pool({ connectionString, ssl })</code></div>
+    <div class="st" data-s="db" style="--c:var(--green)"><h3 id="sDbName">Supabase (PostgreSQL)</h3><span id="sDbTxt">SSL 인증서로 진짜 서버인지 확인 후 암호화 연결</span></div>
+  </div>
+  <div class="two res">
+    <div class="br"><div class="bar"><i></i><i></i><i></i><div class="url">localhost:3000/api/db-check</div></div><div class="scr"><pre id="sOut" style="background:transparent;color:var(--ink);padding:0">아직 요청 전</pre></div></div>
+    <div class="term"><div class="tt">서버 터미널</div><ol id="sLog"></ol></div>
+  </div>
+  <p class="note" id="sNote"></p>
+
+  <h3 style="margin-top:44px">Pool : 연결을 돌려쓰기 (max: 5)</h3>
+  <p class="lead" style="margin-top:6px">요청 8개가 한꺼번에 와도 연결은 최대 5개만 열고, 나머지는 줄을 서서 기다렸다가 빈 연결을 이어받아요.</p>
+  <div class="seg" style="margin-top:14px"><button id="poolGo">요청 8개 동시에 보내기</button></div>
+  <div class="pool" id="pool"></div>
+  <div class="queue" id="queue"></div>
+
+  <h3 style="margin-top:44px;margin-bottom:14px">오늘 연결한 순서</h3>
+  <ol class="steps">
+    <li><b>프로젝트 생성</b>DB 비밀번호는 생성할 때만 보여요</li>
+    <li><b>SSL 인증서</b>Database → Settings에서 받아 <code>certs/</code>에</li>
+    <li><b>.env.local</b>URL과 인증서 경로 (GitHub에 안 올라감)</li>
+    <li><b>패키지 설치</b><code>pg server-only</code>, <code>-D @types/pg</code></li>
+    <li><b>lib/db.ts</b>Pool을 만들어 export</li>
+    <li><b>api/db-check</b>현재 시각이 나오면 연결 성공</li>
+  </ol>
+</div></section>
+
+<section class="band sec" id="notes"><div class="wrap">
+  <div class="head"><span class="dot r"></span><div><h2>알아 둘 것</h2></div></div>
+  <div class="cards">
+    <div class="card"><h3>action="formAction" ✗</h3><p>따옴표면 함수가 아니라 주소 문자열이 돼요. JSX에서 변수·함수는 항상 <code>{formAction}</code>.</p></div>
+    <div class="card"><h3>"" 는 공백이 아니에요</h3><p><code>""</code>는 글자가 하나도 없는 빈 문자열, <code>" "</code>는 공백 한 칸이에요.</p></div>
+    <div class="card"><h3>_prev 의 _</h3><p>"받지만 안 쓰는 매개변수"라는 관례예요. 데이터가 없다는 뜻이 아니에요.</p></div>
+    <div class="card"><h3>caPath! 의 !</h3><p>TypeScript에 "undefined 아님"이라고 알려 줄 뿐, 실제로 값이 없으면 실행 중 오류가 나요.</p></div>
+    <div class="card"><h3>환경 변수 확인은 !!로</h3><p><code>console.log(!!process.env.DATABASE_URL)</code>로 있는지만 보세요. 값을 찍으면 비밀번호가 노출돼요.</p></div>
+    <div class="card"><h3>page.tsx와 route.ts</h3><p>한 폴더에 둘 다 둘 수 없어요. 화면이면 page, JSON API면 route. API는 <code>app/api/</code>에 모아요.</p></div>
+  </div>
+  <p class="foot">2026-12-15 (화) TIL 시각 복습 · <a href="../">목록으로</a></p>
+</div></section>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const segOn = (seg, attr, val) => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === val)));
+
+/* hero : post form */
+let pending = false, runs = 0, stamp = 0;
+const pLog = (html, cls) => { const li = document.createElement('li'); li.innerHTML = html; if (cls) li.className = cls; $('pLog').append(li); $('pLog').scrollTop = 1e6; };
+const lineAt = (n) => [...$('pLine').children].forEach((li, i) => li.classList.toggle('on', i <= n));
+const drawBtn = () => {
+  const guard = $('pGuard').checked;
+  $('pSave').disabled = guard && pending;
+  $('pSave').textContent = pending ? '저장 중...' : '저장';
+};
+pLog('<b>▲ Next.js</b> ready on localhost:3000');
+lineAt(1);
+$('pf').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if ($('pGuard').checked && pending) return;
+  const id = ++stamp;
+  pending = true; runs++; $('pCount').textContent = runs; drawBtn();
+  const title = String($('pTitle').value || '').trim(), content = String($('pContent').value || '').trim();
+  lineAt(2);
+  pLog('POST /post <b>createPost()</b> 실행');
+  await sleep(1200);
+  pLog(esc(title) + ' ' + esc(content));
+  if (id === stamp) {
+    pending = false;
+    $('pState').textContent = '서버전송 완료';
+    lineAt(3); drawBtn();
+  }
+});
+$('pGuard').addEventListener('change', () => {
+  $('pHint').textContent = $('pGuard').checked ? '체크를 끄고 저장을 빠르게 여러 번 눌러 보세요.' : '이제 처리 중에도 눌려서, 누른 만큼 서버 함수가 실행돼요 (중복 저장).';
+  drawBtn();
+});
+
+/* fragment */
+const fg = {
+  none: { code: 'return (\n  <h2>문제가 발생했습니다.</h2>\n  <p>{error.message}</p>\n  <button>다시 시도</button>\n);',
+    dom: '<div class="x">✗ 오류 : JSX expressions must have one parent element</div><small>최상위에 요소가 세 개라 반환할 수 없어요.</small>',
+    note: '컴포넌트는 <b>하나의 덩어리</b>만 return할 수 있어요. 형제 요소를 나란히 두는 건 부모 태그 <b>안에서</b>만 가능해요.' },
+  div: { code: 'return (\n  <b><div></b>\n    <h2>문제가 발생했습니다.</h2>\n    <p>{error.message}</p>\n    <button>다시 시도</button>\n  <b></div></b>\n);',
+    dom: '<div class="k">&lt;main&gt;</div><div class="extra" style="margin-left:18px">&lt;div&gt; <small>의미 없는 div가 하나 더</small></div><div style="margin-left:36px">&lt;h2&gt;</div><div style="margin-left:36px">&lt;p&gt;</div><div style="margin-left:36px">&lt;button&gt;</div>',
+    note: '동작은 하지만 이런 div가 쌓이면 DOM이 복잡해지고, 부모의 <b>flex·grid</b>가 h2·p·button이 아닌 div 하나에만 걸려요.' },
+  frag: { code: 'return (\n  <b><></b>\n    <h2>문제가 발생했습니다.</h2>\n    <p>{error.message}</p>\n    <button>다시 시도</button>\n  <b></></b>\n);',
+    dom: '<div class="k">&lt;main&gt;</div><div style="margin-left:18px">&lt;h2&gt;</div><div style="margin-left:18px">&lt;p&gt;</div><div style="margin-left:18px">&lt;button&gt;</div><small>묶어서 반환했지만 DOM에는 아무 태그도 남지 않아요.</small>',
+    note: '<code>&lt;&gt;</code>는 <code>&lt;Fragment&gt;</code>의 축약형이에요. map 안에서 <code>key</code>가 필요하면 <code>&lt;Fragment key={...}&gt;</code>를 써요.' }
+};
+const drawFg = (k) => {
+  segOn($('fgSeg'), 'f', k);
+  $('fgCode').innerHTML = esc(fg[k].code).replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>');
+  $('fgDom').innerHTML = fg[k].dom; $('fgNote').innerHTML = fg[k].note;
+};
+$('fgSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) drawFg(b.dataset.f); });
+drawFg('none');
+
+/* get post */
+let gm = 'get';
+const drawGp = () => {
+  segOn($('gpSeg'), 'm', gm);
+  const v = { userId: $('gId').value, email: $('gMail').value, password: $('gPw').value };
+  const q = Object.entries(v).map(([k, x]) => k + '=' + encodeURIComponent(x)).join('&');
+  const https = $('gHttps').checked, scheme = https ? 'https' : 'http';
+  if (gm === 'get') {
+    $('gUrl').innerHTML = scheme + '://kant-blog.com/signup?<mark>' + esc(q) + '</mark>';
+    $('gBody').textContent = '(비어 있음 : GET은 body가 없어요)';
+  } else {
+    $('gUrl').textContent = scheme + '://kant-blog.com/signup';
+    $('gBody').textContent = q;
+  }
+  const w = $('gWire');
+  if (https) {
+    w.className = 'wire lock';
+    w.textContent = '🔒 ' + Array.from({ length: Math.max(24, q.length) }, (_, i) => '7f3a9c1e0b4d82e6'[(i * 7 + q.length) % 16]).join('');
+  } else {
+    w.className = 'wire open';
+    w.textContent = '👀 ' + (gm === 'get' ? 'GET /signup?' + q : 'POST /signup  body: ' + q);
+  }
+};
+$('gpSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) { gm = b.dataset.m; drawGp(); } });
+['gId', 'gMail', 'gPw', 'gHttps'].forEach((id) => $(id).addEventListener('input', drawGp));
+drawGp();
+
+/* formdata */
+const fdCase = {
+  text: { raw: '"  오늘의 TIL  "', or: '"  오늘의 TIL  "', s: '"  오늘의 TIL  "', t: '"오늘의 TIL"', note: '값이 있으니 <code>|| ""</code>는 그냥 통과하고, <code>.trim()</code>이 앞뒤 공백만 지워요.' },
+  space: { raw: '"   "', or: '"   "', s: '"   "', t: '""', note: '공백도 글자라 <code>||</code>를 통과하지만, <code>.trim()</code> 뒤에는 빈 문자열이 돼서 "빈 값"으로 처리할 수 있어요.' },
+  null: { raw: 'null', or: '""', s: '""', t: '""', note: '<code>|| ""</code>가 없으면 <code>String(null)</code>이 문자열 <b>"null"</b>이 돼 버려요. 그래서 title에도 <code>|| ""</code>를 붙였어요.' }
+};
+const drawFd = (k) => {
+  segOn($('fdSeg'), 'v', k);
+  const c = fdCase[k];
+  const row = (code, val) => '<li><code>' + code + '</code><span class="' + (val === 'null' ? 'n' : 's') + '">' + esc(val) + '</span></li>';
+  $('fdList').innerHTML = row('formData.get("title")', c.raw) + row('… || ""', c.or) + row('String(…)', c.s) + row('.trim()', c.t);
+  $('fdNote').innerHTML = c.note;
+};
+$('fdSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) drawFd(b.dataset.v); });
+drawFd('text');
+
+/* image lazy / eager */
+const gal = $('gal');
+gal.innerHTML = Array.from({ length: 8 }, (_, i) => '<div class="im" data-i="' + i + '">이미지 ' + (i + 1) + ' · 아직 안 불러옴</div>').join('');
+$('meter').innerHTML = '<i></i>'.repeat(8);
+let io;
+const load = (el) => {
+  if (el.classList.contains('ld')) return;
+  el.classList.add('ld'); el.textContent = '이미지 ' + (Number(el.dataset.i) + 1) + ' · 불러옴';
+  $('meter').children[el.dataset.i].classList.add('ld');
+  $('imCnt').textContent = gal.querySelectorAll('.ld').length;
+};
+const setIm = (mode) => {
+  segOn($('imSeg'), 'l', mode);
+  if (io) io.disconnect();
+  gal.querySelectorAll('.im').forEach((el, i) => { el.classList.remove('ld'); el.textContent = '이미지 ' + (i + 1) + ' · 아직 안 불러옴'; });
+  [...$('meter').children].forEach((m) => m.classList.remove('ld'));
+  $('imCnt').textContent = 0; gal.scrollTop = 0;
+  if (mode === 'eager') { gal.querySelectorAll('.im').forEach((el, i) => setTimeout(() => load(el), 80 * i)); return; }
+  io = new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) setTimeout(() => load(en.target), 250); }), { root: gal, rootMargin: '0px 0px 40px 0px' });
+  gal.querySelectorAll('.im').forEach((el) => io.observe(el));
+};
+$('imSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) setIm(b.dataset.l); });
+setIm('lazy');
+
+/* supabase db-check */
+const st = (k) => $('sMap').querySelector('[data-s="' + k + '"]');
+const sLog = (html, cls) => { const li = document.createElement('li'); li.innerHTML = html; if (cls) li.className = cls; $('sLog').append(li); $('sLog').scrollTop = 1e6; };
+let busy = false;
+sLog('<b>▲ Next.js</b> ready on localhost:3000');
+$('sGo').addEventListener('click', async () => {
+  if (busy) return; busy = true; $('sGo').disabled = true;
+  $('sMap').querySelectorAll('.st').forEach((s) => s.classList.remove('hit', 'bad', 'off'));
+  $('sDbName').textContent = 'Supabase (PostgreSQL)'; $('sDbTxt').textContent = 'SSL 인증서로 진짜 서버인지 확인 후 암호화 연결';
+  const url = $('sUrl').checked && $('sRestart').checked, ca = $('sCa').checked;
+  $('sOut').textContent = '불러오는 중...';
+  for (const k of ['env', 'route', 'pool']) { st(k).classList.add('hit'); await sleep(450); }
+  if (!ca) {
+    st('pool').classList.replace('hit', 'bad'); st('db').classList.add('off');
+    $('sOut').textContent = '500 Internal Server Error\n(빈 화면)';
+    sLog('GET /api/db-check <b>500</b>', 'err');
+    sLog('TypeError: The "path" argument must be of type string. Received undefined', 'err');
+    sLog('    at readFileSync (lib\\db.ts)', 'err');
+    $('sNote').innerHTML = '인증서 경로가 없으면 <code>readFileSync(caPath!)</code>에서 바로 멈춰요. <code>!</code>는 TypeScript를 안심시킬 뿐 값을 만들어 주진 않아요.';
+  } else if (!url) {
+    st('pool').classList.replace('hit', 'bad'); st('db').classList.add('bad');
+    $('sDbName').textContent = '내 컴퓨터 localhost:5432'; $('sDbTxt').textContent = '여기엔 PostgreSQL이 없어서 연결 거절';
+    $('sOut').textContent = '500 Internal Server Error\n(빈 화면)';
+    sLog('GET /api/db-check <b>500</b> in 266ms', 'err');
+    sLog('AggregateError: code: \'ECONNREFUSED\'', 'err');
+    sLog('Error: connect ECONNREFUSED <b>::1:5432</b>', 'err');
+    sLog('    at async GET (app\\api\\db-check\\route.ts:7:18)', 'err');
+    $('sNote').innerHTML = '<b>::1 = 내 컴퓨터, 5432 = PostgreSQL 기본 포트.</b> connectionString이 undefined라서 pg가 기본값 localhost로 접속했어요. ' +
+      ($('sUrl').checked ? '값은 넣었지만 <b>서버를 재시작하지 않아서</b> 아직 못 읽은 상태예요.' : '<code>.env.local</code>의 변수 이름·형식·위치를 확인하세요.');
+  } else {
+    st('db').classList.add('hit');
+    const now = new Date().toISOString();
+    $('sOut').textContent = JSON.stringify({ now }, null, 2);
+    sLog('GET /api/db-check <b>200</b> in 180ms', 'ok');
+    $('sNote').innerHTML = '<b>연결 성공!</b> <code>SELECT NOW()</code>가 DB 서버의 현재 시각을 돌려줬어요. 새로고침할 때마다 시각이 바뀌는 건 <code>connection()</code> 덕분에 빌드 때가 아니라 요청 때 실행되기 때문이에요.';
+  }
+  busy = false; $('sGo').disabled = false;
+});
+
+/* pool */
+$('pool').innerHTML = Array.from({ length: 5 }, (_, i) => '<i>연결' + (i + 1) + '</i>').join('');
+let poolBusy = false;
+$('poolGo').addEventListener('click', async () => {
+  if (poolBusy) return; poolBusy = true; $('poolGo').disabled = true;
+  const slots = [...$('pool').children];
+  const queue = Array.from({ length: 8 }, (_, i) => '요청' + (i + 1));
+  const drawQ = () => { $('queue').innerHTML = queue.map((q) => '<i>' + q + ' 대기</i>').join(''); };
+  const work = async (slot) => {
+    while (queue.length) {
+      const q = queue.shift(); drawQ();
+      slot.classList.add('use'); slot.textContent = q.replace('요청', 'R');
+      await sleep(700 + Math.random() * 700);
+      slot.classList.remove('use'); slot.textContent = '빈';
+      await sleep(120);
+    }
+  };
+  drawQ();
+  await Promise.all(slots.map((s, i) => sleep(i * 60).then(() => work(s))));
+  slots.forEach((s, i) => { s.textContent = '연결' + (i + 1); });
+  $('queue').innerHTML = '<i style="background:color-mix(in srgb,var(--green) 25%,transparent)">8개 모두 처리 · 연결은 닫지 않고 다음 요청에 재사용</i>';
+  poolBusy = false; $('poolGo').disabled = false;
+});
+}
+</script>
+</body>
+</html>
