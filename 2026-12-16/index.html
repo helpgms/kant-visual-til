@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>게시판 CRUD 복습</title>
+<meta name="claude:search" content="Next.js Server Action과 Supabase PostgreSQL로 게시판 CRUD(INSERT, SELECT, UPDATE, DELETE)를 직접 눌러 보며 복습하는 학습 페이지입니다. revalidatePath와 redirect, 테이블 이름 오타로 인한 저장 실패 디버깅, redirect를 try 안에 넣으면 생기는 문제, WHERE를 빠뜨린 UPDATE와 DELETE, PostForm을 글쓰기와 수정에 재사용하는 방법을 다룹니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#596270,#9aa4b2);--line:light-dark(#e2e5ea,#272d36);--panel:light-dark(#f3f5f8,#161b23);--page:light-dark(#ffffff,#1c222b);--blue:light-dark(#0a5cff,#4d8bff);--amber:#ffb400;--amberInk:light-dark(#9a6b00,#ffb400);--red:#e6261f;--redInk:light-dark(#c41d17,#ff6b64);--green:light-dark(#0f8a4a,#3ccf7f);--hero:light-dark(#0a5cff,#0b2a66)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Figtree,"Noto Sans KR",sans-serif;font-weight:800;line-height:1.15;margin:0;word-break:keep-all}
+h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.01em}
+h2{font-size:clamp(26px,3.4vw,38px)}
+h3{font-size:18px}
+p{margin:0}
+code,pre{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;margin:0;padding:14px 16px;border-radius:10px;background:light-dark(#0f1720,#0a0d12);color:#e8edf3;line-height:1.5}
+pre b{color:var(--amber);font-weight:600}
+pre b.r{color:#ff8a84}
+pre i{color:#8fa1b6;font-style:normal}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:17px;color:var(--mute);max-width:68ch;margin-top:12px}
+button{font:600 15px/1 Figtree,"Noto Sans KR",sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible,label:focus-within{outline:3px solid var(--amber);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=text],textarea,select{font:16px Figtree,"Noto Sans KR",sans-serif;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--page);color:var(--ink)}
+select{width:auto}
+textarea{min-height:64px;resize:vertical}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:15px;font-weight:600;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--blue)}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-bottom:16px}
+
+/* nav */
+.links{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.links .wrap{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px)}
+.links a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:8px}
+.links a:hover{background:var(--panel)}
+
+/* hero */
+.hero{background:var(--hero);color:#fff}
+.hero .lead{color:#dbe6ff}
+.duo{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;margin-top:32px;align-items:start}
+.stack{display:grid;gap:18px}
+.tag{display:inline-block;font-weight:800;font-size:15px;margin-bottom:8px}
+.hero .tag{color:var(--amber)}
+.br{border-radius:14px;overflow:hidden;background:var(--page);color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:light-dark(#e6e9ee,#262d38)}
+.bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}
+.bar i+i{background:#febc2e}.bar i+i+i{background:#28c840}
+.url{flex:1;margin-left:6px;background:var(--page);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,Consolas,monospace}
+.scr{padding:18px 20px;min-height:330px}
+.scr h3{font-size:20px;margin-bottom:12px}
+.scr .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plist button{width:100%;text-align:left;border:2px solid var(--line);border-radius:10px;padding:10px 14px;min-height:48px;line-height:1.3}
+.plist button small{color:var(--mute);font-weight:600;margin-right:8px}
+.plist .gone{border-style:dashed}
+.cachebadge{display:inline-block;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--amber) 30%,transparent);color:var(--amberInk)}
+.fresh{background:color-mix(in srgb,var(--green) 22%,transparent);color:var(--green)}
+.pf{display:grid;gap:10px}
+.pf label{font-size:14px;font-weight:600;display:grid;gap:4px}
+.save{border-color:var(--blue);color:var(--blue);justify-self:start}
+.del{border-color:var(--red);color:var(--redInk)}
+.lnk{border:none;padding:0 4px;color:var(--blue);text-decoration:underline;min-height:44px}
+.state{min-height:26px;font-weight:700;color:var(--redInk)}
+.hid{font-family:ui-monospace,Consolas,monospace;font-size:13px;padding:6px 10px;border-radius:8px;border:2px dashed var(--amber);color:var(--amberInk);justify-self:start}
+.nf{text-align:center;padding:40px 0}
+.nf b{display:block;font-size:44px;font-family:Figtree,sans-serif}
+.dbt{width:100%;border-collapse:collapse;font-size:14px}
+.dbt th,.dbt td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);transition:background .3s}
+.dbt th{font-size:12px;color:var(--mute);font-family:ui-monospace,Consolas,monospace}
+.dbt td:first-child{font-family:ui-monospace,Consolas,monospace;color:var(--mute);width:48px}
+.dbt tr.ins td{background:color-mix(in srgb,var(--green) 22%,transparent)}
+.dbt tr.upd td{background:color-mix(in srgb,var(--amber) 30%,transparent)}
+.dbt tr.del td{background:color-mix(in srgb,var(--red) 22%,transparent);text-decoration:line-through}
+.dbt tr.hit td{background:color-mix(in srgb,var(--blue) 18%,transparent)}
+.dbt .empty td{color:var(--mute);text-align:center;font-family:inherit}
+.term{border-radius:14px;background:light-dark(#0f1720,#0a0d12);color:#e8edf3;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.term .tt{padding:10px 14px;font-size:13px;font-weight:700;background:#1d2734;color:#9fb0c3}
+.term ol{list-style:none;margin:0;padding:12px 14px;min-height:150px;max-height:220px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.term li{padding:2px 0;overflow-wrap:anywhere}
+.term li b{color:var(--amber);font-weight:600}
+.term li i{color:#8fa1b6;font-style:normal}
+.term li.err{color:#ff8a84}
+.term li.ok{color:#7fe0a6}
+.hctl{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;margin-top:18px;font-size:15px;color:#dbe6ff}
+.hctl .chk input{accent-color:var(--amber)}
+.hctl button{color:#fff}
+.hctl b{color:#fff}
+
+/* line stations */
+.line{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;list-style:none;margin:28px 0 0;padding:0}
+.line li{position:relative;padding:34px 10px 0 0;font-size:14px;line-height:1.4;color:#dbe6ff;opacity:.55;transition:opacity .25s}
+.line li::before{content:"";position:absolute;top:12px;left:0;right:0;height:6px;background:rgba(255,255,255,.3)}
+.line li::after{content:"";position:absolute;top:3px;left:0;width:24px;height:24px;border-radius:50%;background:var(--hero);border:6px solid rgba(255,255,255,.45)}
+.line li b{display:block;color:#fff;font-size:15px}
+.line li small{display:inline-block;font-size:12px;font-weight:800;padding:1px 8px;border-radius:999px;margin-bottom:4px;background:#fff;color:#0a3aa8;font-family:ui-monospace,Consolas,monospace}
+.line li.on{opacity:1}
+.line li.on::before{background:var(--amber)}
+.line li.on::after{border-color:var(--amber)}
+.line li.on small{background:var(--amber);color:#111}
+
+/* sections */
+.sec{border-top:1px solid var(--line)}
+.head{display:flex;gap:16px;align-items:flex-start;margin-bottom:28px}
+.dot{flex:none;width:28px;height:28px;border-radius:50%;border:7px solid var(--blue);background:var(--bg);margin-top:6px}
+.dot.a{border-color:var(--amber)}
+.dot.r{border-color:var(--red)}
+.dot.g{border-color:var(--green)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.three{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr);gap:24px;align-items:start}
+.cap{font-size:13px;font-weight:800;color:var(--mute);margin-bottom:6px;display:block}
+.note{margin-top:22px;font-size:17px;max-width:72ch}
+.note b{color:var(--blue)}
+.note.bad b{color:var(--redInk)}
+.warn{margin-top:20px;padding:16px 18px;border-radius:12px;background:var(--panel);border-left:6px solid var(--red);font-size:16px}
+.warn b{color:var(--redInk)}
+.box{border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--page)}
+.box .scr{min-height:200px}
+
+/* redirect flow */
+.flow{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.flow li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start;padding:12px 14px;border-radius:10px;background:var(--panel);opacity:.25;transition:opacity .3s}
+.flow li.on{opacity:1}
+.flow li span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--line);font-weight:800;font-size:14px}
+.flow li.ok span{background:var(--green);color:#fff}
+.flow li.ng span{background:var(--red);color:#fff}
+.flow li.th span{background:var(--amber);color:#111}
+.result{margin-top:14px;padding:14px 16px;border-radius:12px;font-weight:700;min-height:52px;background:var(--panel)}
+.result.ok{color:var(--green)}
+.result.ng{color:var(--redInk)}
+
+/* where */
+.cnt{font-size:15px;font-weight:600;color:var(--mute);margin-top:14px}
+.cnt b{font-size:26px;color:var(--ink);font-family:Figtree,sans-serif}
+
+/* formdata */
+.fd{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.fd li{display:grid;grid-template-columns:minmax(0,90px) minmax(0,1fr);gap:10px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--panel);font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.fd li b{color:var(--blue)}
+.fd li.hidrow{outline:2px dashed var(--amber);outline-offset:-2px}
+.fd li.none{color:var(--mute);font-family:Figtree,"Noto Sans KR",sans-serif;grid-template-columns:1fr}
+
+/* notes */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px}
+.card{padding:20px;border-radius:14px;background:var(--panel)}
+.card h3{margin-bottom:8px}
+.card p{font-size:15px;color:var(--mute)}
+.card pre{margin-top:10px;font-size:13px}
+.foot{font-size:14px;color:var(--mute);padding-block:28px}
+
+@media(max-width:960px){.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.two,.duo{grid-template-columns:minmax(0,1fr)}.line{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<nav class="links" aria-label="섹션"><div class="wrap">
+  <a href="#top">게시판 실험</a>
+  <a href="#bug">저장 실패 디버깅</a>
+  <a href="#redirect">redirect 위치</a>
+  <a href="#where">WHERE 실험</a>
+  <a href="#form">PostForm 재사용</a>
+  <a href="#notes">알아 둘 것</a>
+</div></nav>
+
+<header class="band hero" id="top"><div class="wrap">
+  <h1>쓰고, 읽고, 고치고, 지우기<br>게시판 CRUD 완성</h1>
+  <p class="lead">오늘 만든 게시판을 그대로 재현했어요. 글을 쓰고 고치고 지우면서 Supabase 테이블과 서버 터미널에 어떤 SQL이 실행되는지 보세요. <code>revalidatePath</code>를 끄면 목록이 왜 옛날 그대로인지도 확인할 수 있어요.</p>
+  <div class="duo">
+    <div>
+      <span class="tag">브라우저 (Next.js 앱)</span>
+      <div class="br"><div class="bar"><i></i><i></i><i></i><div class="url" id="bUrl">localhost:3000/posts</div></div>
+        <div class="scr" id="bScr" aria-live="polite"></div>
+      </div>
+    </div>
+    <div class="stack">
+      <div>
+        <span class="tag">Supabase · Table Editor · public.posts</span>
+        <div class="br"><table class="dbt"><thead><tr><th>id</th><th>title</th><th>content</th></tr></thead><tbody id="bDb"></tbody></table></div>
+      </div>
+      <div>
+        <span class="tag">서버 터미널 (npm run dev)</span>
+        <div class="term"><div class="tt">Server Action이 실행한 SQL과 캐시 처리</div><ol id="bLog"></ol></div>
+      </div>
+    </div>
+  </div>
+  <div class="hctl">
+    <label class="chk"><input type="checkbox" id="bReval" checked> <code>revalidatePath()</code> 실행하기</label>
+    <span>캐시된 화면 : <b id="bCache">없음</b></span>
+    <button type="button" id="bReset">처음 상태로</button>
+  </div>
+  <ol class="line" id="bLine">
+    <li><small>INSERT</small><b>Create · 글쓰기</b><code>createPost</code></li>
+    <li><small>SELECT</small><b>Read · 목록과 상세</b><code>getPost</code></li>
+    <li><small>UPDATE</small><b>Update · 수정</b><code>updatePost</code></li>
+    <li><small>DELETE</small><b>Delete · 삭제</b><code>deletePost</code></li>
+  </ol>
+</div></header>
+
+<section class="band sec" id="bug"><div class="wrap">
+  <div class="head"><span class="dot r"></span><div><h2>저장 실패 디버깅 : 오타와 빈 catch</h2>
+  <p class="lead">오늘 만난 문제를 재현해요. 테이블 이름에 오타가 있을 때, <code>catch</code>를 비워 두면 어떻게 보이고 오류를 출력하면 어떻게 보이는지 비교하세요.</p></div></div>
+  <div class="ctl">
+    <div class="seg" id="bgTbl" style="margin:0"><button data-t="post">public.post (오타)</button><button data-t="posts">public.posts</button></div>
+    <div class="seg" id="bgCatch" style="margin:0"><button data-c="empty">catch 비우기</button><button data-c="log">오류 출력 + return</button></div>
+  </div>
+  <div class="three">
+    <div><span class="cap">app/posts/action.ts</span><pre id="bgCode"></pre></div>
+    <div>
+      <span class="cap">브라우저</span>
+      <div class="box"><div class="bar"><i></i><i></i><i></i><div class="url" id="bgUrl">localhost:3000/posts/new</div></div><div class="scr" id="bgScr"></div></div>
+    </div>
+    <div>
+      <span class="cap">서버 터미널</span>
+      <div class="term"><ol id="bgLog"></ol></div>
+    </div>
+  </div>
+  <p class="note" id="bgNote"></p>
+</div></section>
+
+<section class="band sec" id="redirect"><div class="wrap">
+  <div class="head"><span class="dot a"></span><div><h2>redirect는 try 밖에</h2>
+  <p class="lead"><code>redirect()</code>는 특별한 오류를 던져서 페이지를 옮겨요. 그래서 try 안에 두면 catch가 그 오류를 잡아 버려요. 두 위치를 실행해 비교하세요.</p></div></div>
+  <div class="seg" id="rdSeg"><button data-p="out">try 밖 (정답)</button><button data-p="in">try 안</button></div>
+  <div class="two">
+    <div><span class="cap">createPost 안쪽</span><pre id="rdCode"></pre>
+      <div class="ctl" style="margin-top:14px"><button type="button" id="rdGo">저장 실행</button></div>
+    </div>
+    <div><span class="cap">실행 순서</span><ol class="flow" id="rdFlow"></ol><div class="result" id="rdRes" aria-live="polite"></div></div>
+  </div>
+</div></section>
+
+<section class="band sec" id="where"><div class="wrap">
+  <div class="head"><span class="dot r"></span><div><h2>WHERE를 빼면 전부 바뀐다</h2>
+  <p class="lead"><code>UPDATE</code>와 <code>DELETE</code>는 <code>WHERE</code>로 대상을 골라요. WHERE를 끄고 실행해 보고, 없는 id(99)로도 실행해 <code>rowCount</code>를 확인하세요.</p></div></div>
+  <div class="ctl">
+    <div class="seg" id="whSeg" style="margin:0"><button data-q="upd">UPDATE</button><button data-q="del">DELETE</button></div>
+    <label class="chk"><input type="checkbox" id="whOn" checked> <code>WHERE id = $1</code></label>
+    <label class="chk">id <select id="whId"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>99</option></select></label>
+  </div>
+  <div class="two">
+    <div><span class="cap">실행할 SQL</span><pre id="whSql"></pre>
+      <div class="ctl" style="margin-top:14px"><button type="button" id="whGo">실행</button><button type="button" id="whReset">테이블 되돌리기</button></div>
+      <p class="cnt" aria-live="polite">result.rowCount <b id="whCnt">-</b> <span id="whMsg"></span></p>
+    </div>
+    <div><span class="cap">public.posts</span><div class="box"><table class="dbt"><thead><tr><th>id</th><th>title</th><th>content</th></tr></thead><tbody id="whDb"></tbody></table></div></div>
+  </div>
+  <div class="warn" id="whWarn"><b>WHERE가 없으면 테이블 전체가 대상이에요.</b> 실제 DB에서는 되돌리기 버튼이 없어요. UPDATE와 DELETE를 쓸 때는 WHERE부터 확인하세요.</div>
+</div></section>
+
+<section class="band sec" id="form"><div class="wrap">
+  <div class="head"><span class="dot g"></span><div><h2>PostForm 하나로 글쓰기와 수정</h2>
+  <p class="lead"><code>post?: Post</code>를 넘기느냐에 따라 같은 폼이 두 가지로 쓰여요. 수정 모드에서 숨겨진 id 칸과 FormData에 무엇이 담기는지 보세요.</p></div></div>
+  <div class="ctl">
+    <div class="seg" id="fmSeg" style="margin:0"><button data-m="new">글쓰기 (/posts/new)</button><button data-m="edit">수정 (/posts/3/edit)</button></div>
+    <label class="chk"><input type="checkbox" id="fmVal"> <code>defaultValue</code> 대신 <code>value</code> 쓰기</label>
+  </div>
+  <div class="three">
+    <div><span class="cap">page.tsx 에서 쓰는 법</span><pre id="fmCode"></pre></div>
+    <div><span class="cap">화면 (숨겨진 칸은 점선으로 표시)</span><div class="box"><div class="scr pf" id="fmScr"></div></div></div>
+    <div><span class="cap">제출하면 FormData에 담기는 값</span><ol class="fd" id="fmFd"></ol></div>
+  </div>
+  <p class="note" id="fmNote"></p>
+</div></section>
+
+<section class="band sec" id="notes"><div class="wrap">
+  <div class="head"><span class="dot"></span><div><h2>알아 둘 것</h2></div></div>
+  <div class="cards">
+    <div class="card"><h3>수정 페이지 주소</h3><p><code>[id]</code> 안에 <code>edit</code> 폴더를 만들면 글마다 수정 주소가 생겨요.</p>
+<pre>app/posts/
+├─ page.tsx         <i>/posts</i>
+├─ action.ts        <i>Server Actions</i>
+└─ [id]/
+   ├─ page.tsx      <i>/posts/3</i>
+   └─ edit/
+      └─ page.tsx   <i>/posts/3/edit</i></pre></div>
+    <div class="card"><h3><code>$1</code> 자리표시자</h3><p>값을 SQL 문장에 직접 이어 붙이지 않고 배열로 따로 넘겨요. 입력에 SQL 명령이 섞여도 글자로만 취급되어 SQL 인젝션을 막아요.</p>
+<pre>pool.query(
+  "DELETE FROM public.posts WHERE id = <b>$1</b>",
+  <b>[id]</b>,
+);</pre></div>
+    <div class="card"><h3>Server Action 연결 두 가지</h3><p><b>props로 받기</b>(PostForm)는 같은 폼을 여러 액션에 재사용할 때, <b>직접 import</b>(DeletePostForm)는 용도가 하나일 때 간단해요. 어느 쪽이든 실행은 서버에서 해요.</p>
+<pre>&lt;PostForm action={updatePost} post={post} /&gt;
+&lt;DeletePostForm id={post.id} /&gt;</pre></div>
+    <div class="card"><h3><code>await params</code>와 <code>notFound()</code></h3><p><code>params</code>는 Promise라 await로 꺼내고, 꺼낸 id는 문자열이라 <code>Number()</code>로 바꿔요. 글이 없으면 <code>notFound()</code>로 404를 보여 줘요.</p>
+<pre>const { id } = await params;
+const post = await getPost(Number(id));
+if (!post) notFound();</pre></div>
+    <div class="card"><h3><code>String(x || "")</code></h3><p><code>formData.get()</code>은 값이 없으면 <code>null</code>이에요. <code>String(null)</code>은 문자열 <code>"null"</code>이 되므로 <code>|| ""</code>로 빈 문자열을 대신 넣어요.</p></div>
+    <div class="card"><h3>타입 분리 <code>lib/types.ts</code></h3><p><code>Post</code> 타입을 한곳에 두고 <code>import type</code>으로 여러 파일에서 같이 써요. 칸이 늘어나면 이 파일만 고치면 돼요.</p>
+<pre>export type Post = {
+  id: number;
+  title: string;
+  content: string;
+};</pre></div>
+  </div>
+  <p class="foot">2026-12-16 TIL 시각 복습 · 화면 속 게시판과 DB는 브라우저 안에서만 흉내 낸 것이에요.</p>
+</div></section>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hl = (s) => esc(s).replace(/⟦/g, '<b>').replace(/⟧/g, '</b>').replace(/⟪/g, '<b class="r">').replace(/⟫/g, '</b>').replace(/⟨/g, '<i>').replace(/⟩/g, '</i>');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const segOn = (el, key, v) => el.querySelectorAll('[data-' + key + ']').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[key] === v)));
+const rows = (list, cls = {}) => list.length
+  ? list.map((p) => '<tr class="' + (cls[p.id] || '') + '"><td>' + p.id + '</td><td>' + esc(p.title) + '</td><td>' + esc(p.content) + '</td></tr>').join('')
+  : '<tr class="empty"><td colspan="3">(행 없음)</td></tr>';
+
+/* ===== hero board ===== */
+let db, nextId, cache, path, busy = false;
+const seed = () => {
+  db = [{ id: 1, title: '첫 글', content: 'Supabase 연결 성공!' }, { id: 2, title: 'Server Action', content: '폼에서 바로 서버 함수 실행' }];
+  nextId = 3; cache = {};
+};
+const log = (html, cls = '') => { const li = document.createElement('li'); li.className = cls; li.innerHTML = html; $('bLog').append(li); $('bLog').scrollTop = 1e9; };
+const drawDb = (mark = {}) => { $('bDb').innerHTML = rows(db, mark); };
+const drawCache = () => { const k = Object.keys(cache); $('bCache').textContent = k.length ? k.join(', ') : '없음'; };
+const station = (i) => [...$('bLine').children].forEach((li, n) => li.classList.toggle('on', n === i));
+const formHtml = (kind, post) =>
+  '<form class="pf" data-form="' + kind + '">' +
+  (post ? '<div class="hid">input type="hidden" name="id" value="' + post.id + '"</div><input type="hidden" name="id" value="' + post.id + '">' : '') +
+  '<label>제목 <input type="text" name="title" value="' + esc(post ? post.title : '') + '"></label>' +
+  '<label>내용 <textarea name="content">' + esc(post ? post.content : '') + '</textarea></label>' +
+  '<button type="submit" class="save">저장</button><p class="state" aria-live="polite"></p></form>';
+
+const render = () => {
+  $('bUrl').textContent = 'localhost:3000' + path;
+  const s = $('bScr');
+  let m;
+  if (path === '/posts') {
+    let list, badge;
+    if (cache['/posts']) {
+      list = cache['/posts']; badge = '<span class="cachebadge">캐시된 화면</span>';
+      log('<i>GET /posts</i> 캐시된 화면 재사용 (DB 조회 안 함)');
+    } else {
+      list = db.map((p) => ({ ...p })); cache['/posts'] = list; badge = '<span class="cachebadge fresh">DB에서 새로 조회</span>';
+      log('<b>SELECT</b> id, title FROM public.posts', 'ok'); station(1);
+    }
+    s.innerHTML = '<div class="row"><h3 style="margin:0">글 목록</h3>' + badge + '</div>' +
+      '<ul class="plist">' + (list.length ? list.map((p) => '<li><button type="button" data-act="open" data-id="' + p.id + '"><small>#' + p.id + '</small>' + esc(p.title) + '</button></li>').join('') : '<li style="color:var(--mute)">글이 없어요.</li>') + '</ul>' +
+      '<p style="margin-top:14px"><button type="button" class="save" data-act="new">새 글 쓰기</button></p>';
+  } else if (path === '/posts/new') {
+    s.innerHTML = '<h3>새 글 쓰기</h3>' + formHtml('create') + '<p><button type="button" class="lnk" data-act="list">목록으로</button></p>';
+  } else if ((m = path.match(/^\/posts\/(\d+)$/))) {
+    const id = Number(m[1]);
+    let post, badge;
+    if (cache[path]) { post = cache[path]; badge = '<span class="cachebadge">캐시된 화면</span>'; log('<i>GET ' + path + '</i> 캐시된 화면 재사용'); }
+    else {
+      post = db.find((p) => p.id === id);
+      log('<b>SELECT</b> id, title, content FROM public.posts WHERE id = $1 <i>[' + id + ']</i>', 'ok'); station(1);
+      if (post) { post = { ...post }; cache[path] = post; }
+      badge = '<span class="cachebadge fresh">DB에서 새로 조회</span>';
+    }
+    if (!post) {
+      log('notFound() → 404', 'err');
+      s.innerHTML = '<div class="nf"><b>404</b>없는 글이에요. <code>if (!post) notFound()</code><p><button type="button" class="lnk" data-act="list">목록으로</button></p></div>';
+    } else {
+      s.innerHTML = '<div class="row"><button type="button" class="lnk" data-act="list">목록으로</button>' + badge + '</div>' +
+        '<h3>게시글 번호: ' + post.id + '</h3><p style="font-weight:700">' + esc(post.title) + '</p><p style="color:var(--mute);margin-bottom:16px">' + esc(post.content) + '</p>' +
+        '<div class="row" style="justify-content:flex-start"><button type="button" class="save" data-act="edit" data-id="' + post.id + '">수정</button>' +
+        '<form data-form="delete" style="display:contents"><input type="hidden" name="id" value="' + post.id + '"><button type="submit" class="del">삭제</button></form></div>' +
+        '<p class="state" aria-live="polite"></p>';
+    }
+  } else if ((m = path.match(/^\/posts\/(\d+)\/edit$/))) {
+    const id = Number(m[1]);
+    const post = db.find((p) => p.id === id);
+    log('<b>SELECT</b> ... FROM public.posts WHERE id = $1 <i>[' + id + ']</i>', 'ok'); station(1);
+    s.innerHTML = post ? '<h3>글 수정</h3>' + formHtml('update', post) + '<p><button type="button" class="lnk" data-act="open" data-id="' + id + '">취소</button></p>'
+      : '<div class="nf"><b>404</b>없는 글이에요.<p><button type="button" class="lnk" data-act="list">목록으로</button></p></div>';
+  }
+  drawCache();
+};
+const go = (p) => { path = p; render(); };
+const revalidate = (paths) => {
+  paths.forEach((p) => {
+    if ($('bReval').checked) { delete cache[p]; log('<b>revalidatePath</b>("' + p + '") 캐시 삭제', 'ok'); }
+    else log('revalidatePath 안 함 → "' + p + '" 캐시가 그대로', 'err');
+  });
+};
+
+$('bScr').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b || busy) return;
+  const a = b.dataset.act;
+  if (a === 'open') go('/posts/' + b.dataset.id);
+  else if (a === 'edit') go('/posts/' + b.dataset.id + '/edit');
+  else if (a === 'new') go('/posts/new');
+  else if (a === 'list') go('/posts');
+});
+$('bScr').addEventListener('submit', async (e) => {
+  e.preventDefault(); if (busy) return;
+  const f = e.target, kind = f.dataset.form, fd = new FormData(f);
+  const state = $('bScr').querySelector('.state'), btn = f.querySelector('button[type=submit]');
+  const title = String(fd.get('title') || '').trim(), content = String(fd.get('content') || '').trim();
+  if (kind !== 'delete' && (!title || !content)) { state.textContent = '제목과 내용을 입력하세요. (required)'; return; }
+  busy = true; btn.disabled = true; const old = btn.textContent; btn.textContent = kind === 'delete' ? '삭제 중...' : '저장 중...';
+  log('<i>POST ' + path + '</i> → Server Action 실행');
+  await sleep(700);
+  if (kind === 'create') {
+    const id = nextId++;
+    log('<b>INSERT</b> INTO public.posts (title, content) VALUES ($1, $2) <i>' + esc(JSON.stringify([title, content])) + '</i>', 'ok');
+    db.push({ id, title, content }); drawDb({ [id]: 'ins' }); station(0);
+    revalidate(['/posts']); log('<b>redirect</b>("/posts")'); busy = false; go('/posts');
+  } else if (kind === 'update') {
+    const id = Number(fd.get('id')), p = db.find((x) => x.id === id);
+    log('<b>UPDATE</b> public.posts SET title = $1, content = $2 WHERE id = $3 <i>' + esc(JSON.stringify([title, content, id])) + '</i>', 'ok');
+    station(2);
+    if (!p) { log('rowCount 0', 'err'); state.textContent = '수정할 글이 없습니다.'; btn.disabled = false; btn.textContent = old; busy = false; return; }
+    p.title = title; p.content = content; drawDb({ [id]: 'upd' }); log('rowCount 1');
+    revalidate(['/posts', '/posts/' + id]); log('<b>redirect</b>("/posts/' + id + '")'); busy = false; go('/posts/' + id);
+  } else {
+    const id = Number(fd.get('id')), i = db.findIndex((x) => x.id === id);
+    log('<b>DELETE</b> FROM public.posts WHERE id = $1 <i>[' + id + ']</i>', 'ok'); station(3);
+    if (i < 0) { log('rowCount 0', 'err'); state.textContent = '삭제할 글이 없습니다'; btn.disabled = false; btn.textContent = old; busy = false; return; }
+    drawDb({ [id]: 'del' }); await sleep(600); db.splice(i, 1); drawDb(); log('rowCount 1');
+    revalidate(['/posts', '/posts/' + id]); log('<b>redirect</b>("/posts")'); busy = false; go('/posts');
+  }
+});
+const resetBoard = () => { seed(); $('bLog').innerHTML = ''; drawDb(); station(-1); log('<i>▲ Ready in 1.2s · localhost:3000</i>'); go('/posts'); };
+$('bReset').addEventListener('click', () => { if (!busy) resetBoard(); });
+resetBoard();
+
+/* ===== bug ===== */
+let bgT = 'post', bgC = 'empty', bgBusy = false;
+const bgDraw = () => {
+  segOn($('bgTbl'), 't', bgT); segOn($('bgCatch'), 'c', bgC);
+  const tbl = bgT === 'post' ? '⟪public.post⟫' : '⟦public.posts⟧';
+  const cat = bgC === 'empty' ? '} catch (error) ⟪{}⟫   ⟨// 아무것도 안 함⟩' : '} catch (error) {\n  ⟦console.error("글 저장 실패", error);\n  return "저장 실패";⟧\n}';
+  $('bgCode').innerHTML = hl('try {\n  await pool.query(\n    "INSERT INTO ' + '\u0000' + ' (title, content) VALUES ($1, $2)",\n    [title, content],\n  );\n' + cat + '\n\nrevalidatePath("/posts");\nredirect("/posts");').replace('\u0000', hl(tbl));
+  bgForm();
+};
+const bgList = [{ id: 1, title: '첫 글' }, { id: 2, title: 'Server Action' }];
+const bgForm = (msg = '') => {
+  $('bgUrl').textContent = 'localhost:3000/posts/new';
+  $('bgScr').innerHTML = '<form class="pf" id="bgF"><label>제목 <input type="text" value="오늘의 TIL"></label><button type="submit" class="save">저장</button><p class="state" aria-live="polite">' + msg + '</p></form>';
+};
+const bgLog = (h, c = '') => { const li = document.createElement('li'); li.className = c; li.innerHTML = h; $('bgLog').append(li); $('bgLog').scrollTop = 1e9; };
+$('bgTbl').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b && !bgBusy) { bgT = b.dataset.t; bgDraw(); $('bgNote').textContent = ''; } });
+$('bgCatch').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b && !bgBusy) { bgC = b.dataset.c; bgDraw(); $('bgNote').textContent = ''; } });
+$('bgScr').addEventListener('submit', async (e) => {
+  e.preventDefault(); if (bgBusy) return; bgBusy = true;
+  const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = '저장 중...';
+  $('bgLog').innerHTML = '';
+  await sleep(700);
+  const showList = (withNew) => {
+    $('bgUrl').textContent = 'localhost:3000/posts';
+    const list = withNew ? [...bgList, { id: 3, title: '오늘의 TIL' }] : bgList;
+    $('bgScr').innerHTML = '<h3>글 목록</h3><ul class="plist">' + list.map((p) => '<li><button type="button"' + (p.id === 3 ? ' style="border-color:var(--green)"' : '') + '><small>#' + p.id + '</small>' + esc(p.title) + '</button></li>').join('') + '</ul><p><button type="button" class="lnk" data-back>다시 해 보기</button></p>';
+  };
+  if (bgT === 'posts') {
+    bgLog('POST /posts/new 303 → /posts', 'ok'); showList(true);
+    $('bgNote').innerHTML = '테이블 이름이 맞으면 <b>INSERT 성공 → 목록으로 이동</b>하고 새 글(#3)이 보여요.';
+    $('bgNote').className = 'note';
+  } else if (bgC === 'empty') {
+    bgLog('POST /posts/new 303 → /posts'); showList(false);
+    $('bgNote').innerHTML = '<b>오류가 났는데 아무 흔적이 없어요.</b> 빈 catch가 오류를 삼키고, 그 아래 redirect까지 그대로 실행돼서 목록으로 이동해요. 그런데 글은 없죠. 오늘 겪은 "저장했는데 목록에 안 보임"이 바로 이 상황이에요.';
+    $('bgNote').className = 'note bad';
+  } else {
+    bgLog('글 저장 실패 error: relation "public.post" does not exist', 'err');
+    bgLog('  code: \'42P01\'', 'err');
+    bgLog('POST /posts/new 200');
+    bgForm('저장 실패');
+    $('bgNote').innerHTML = '이제 화면에 <b>"저장 실패"</b>가 보이고, 터미널에 <b>"public.post"라는 테이블이 없다</b>는 진짜 원인이 찍혀요. 오류를 출력해 두는 것이 디버깅의 첫걸음이에요.';
+    $('bgNote').className = 'note';
+  }
+  bgBusy = false;
+});
+$('bgScr').addEventListener('click', (e) => { if (e.target.closest('[data-back]')) { bgForm(); $('bgLog').innerHTML = ''; } });
+bgDraw();
+
+/* ===== redirect ===== */
+let rdP = 'out', rdBusy = false;
+const rdSteps = {
+  out: [['ok', 'INSERT 성공 · 글이 DB에 저장됨'], ['ok', 'try 블록 끝 · 오류가 없으니 catch는 건너뜀'], ['ok', 'revalidatePath("/posts") · 목록 캐시 삭제'], ['th', 'redirect("/posts") · 이동용 특수 오류(NEXT_REDIRECT)를 던짐'], ['ok', 'Next.js가 그 오류를 받아 /posts로 이동']],
+  in: [['ok', 'INSERT 성공 · 글이 DB에 저장됨'], ['th', 'redirect("/posts") · 이동용 특수 오류(NEXT_REDIRECT)를 던짐'], ['ng', 'catch가 그 오류를 일반 오류처럼 잡아 버림'], ['ng', 'return "저장 실패" · 이동하지 않음']]
+};
+const rdDraw = () => {
+  segOn($('rdSeg'), 'p', rdP);
+  $('rdCode').innerHTML = hl(rdP === 'out'
+    ? 'try {\n  await pool.query("INSERT INTO ...", [title, content]);\n} catch (error) {\n  console.error(error);\n  return "저장 실패";\n}\n\nrevalidatePath("/posts");\n⟦redirect("/posts");⟧   ⟨// try 밖⟩'
+    : 'try {\n  await pool.query("INSERT INTO ...", [title, content]);\n  revalidatePath("/posts");\n  ⟪redirect("/posts");⟫   ⟨// try 안⟩\n} catch (error) {\n  console.error(error);\n  return "저장 실패";\n}');
+  $('rdFlow').innerHTML = rdSteps[rdP].map(([c, t], i) => '<li data-c="' + c + '"><span>' + (i + 1) + '</span><div>' + esc(t) + '</div></li>').join('');
+  $('rdRes').className = 'result'; $('rdRes').textContent = '저장 실행을 눌러 보세요.';
+};
+$('rdSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b && !rdBusy) { rdP = b.dataset.p; rdDraw(); } });
+$('rdGo').addEventListener('click', async () => {
+  if (rdBusy) return; rdBusy = true; $('rdGo').disabled = true; rdDraw(); $('rdRes').textContent = '';
+  for (const li of $('rdFlow').children) { li.classList.add('on', li.dataset.c); await sleep(650); }
+  if (rdP === 'out') { $('rdRes').className = 'result ok'; $('rdRes').textContent = '✓ 저장되고 목록 페이지로 이동했어요.'; }
+  else { $('rdRes').className = 'result ng'; $('rdRes').textContent = '✗ 글은 이미 저장됐는데 화면에는 "저장 실패"가 뜨고 이동도 안 해요.'; }
+  rdBusy = false; $('rdGo').disabled = false;
+});
+rdDraw();
+
+/* ===== where ===== */
+const whSeed = () => [1, 2, 3, 4].map((id) => ({ id, title: '글 ' + id, content: '내용 ' + id }));
+let whDb = whSeed(), whQ = 'upd', whBusy = false;
+const whDraw = (mark = {}) => {
+  segOn($('whSeg'), 'q', whQ);
+  const on = $('whOn').checked, id = $('whId').value;
+  $('whId').disabled = !on;
+  const w = on ? ' ⟦WHERE id = $1⟧' : ' ⟪(WHERE 없음)⟫';
+  $('whSql').innerHTML = hl(whQ === 'upd'
+    ? 'UPDATE public.posts\nSET title = $1, content = $2' + w.replace('$1', '$3') + '\n⟨-- params: ["수정됨", "새 내용"' + (on ? ', ' + id : '') + ']⟩'
+    : 'DELETE FROM public.posts' + w + '\n⟨-- params: [' + (on ? id : '') + ']⟩');
+  $('whDb').innerHTML = rows(whDb, mark);
+  $('whWarn').style.display = on ? 'none' : '';
+};
+$('whSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b && !whBusy) { whQ = b.dataset.q; whDraw(); } });
+$('whOn').addEventListener('change', () => whDraw());
+$('whId').addEventListener('change', () => whDraw());
+$('whReset').addEventListener('click', () => { if (whBusy) return; whDb = whSeed(); $('whCnt').textContent = '-'; $('whMsg').textContent = ''; whDraw(); });
+$('whGo').addEventListener('click', async () => {
+  if (whBusy) return; whBusy = true; $('whGo').disabled = true;
+  const on = $('whOn').checked, id = Number($('whId').value);
+  const hit = whDb.filter((p) => !on || p.id === id);
+  const mark = {}; hit.forEach((p) => { mark[p.id] = 'hit'; });
+  whDraw(mark); await sleep(600);
+  hit.forEach((p) => { mark[p.id] = whQ === 'upd' ? 'upd' : 'del'; if (whQ === 'upd') { p.title = '수정됨'; p.content = '새 내용'; } });
+  whDraw(mark);
+  if (whQ === 'del' && hit.length) { await sleep(600); whDb = whDb.filter((p) => !hit.includes(p)); whDraw(); }
+  $('whCnt').textContent = hit.length;
+  $('whMsg').textContent = hit.length === 0 ? (whQ === 'upd' ? '→ "수정할 글이 없습니다."' : '→ "삭제할 글이 없습니다"') : (!on ? (whQ === 'upd' ? '→ 테이블 전체가 바뀌었어요!' : '→ 테이블 전체가 지워졌어요!') : '→ 정상 처리');
+  whBusy = false; $('whGo').disabled = false;
+});
+whDraw();
+
+/* ===== form ===== */
+let fmM = 'new';
+const fmPost = { id: 3, title: '오늘의 TIL', content: 'CRUD 완성' };
+const fmDraw = () => {
+  segOn($('fmSeg'), 'm', fmM);
+  const edit = fmM === 'edit', useVal = $('fmVal').checked, attr = useVal ? 'value' : 'defaultValue';
+  $('fmCode').innerHTML = hl(edit
+    ? '⟨// app/posts/[id]/edit/page.tsx⟩\nconst post = await getPost(Number(id));\nif (!post) notFound();\n\n<PostForm\n  action={updatePost}\n  ⟦post={post}⟧\n/>\n\n⟨// PostForm 안⟩\n{post && <input type="hidden"\n  name="id" value={post.id} />}\n<input name="title"\n  ⟦' + attr + '={post?.title}⟧ />'
+    : '⟨// app/posts/new/page.tsx⟩\n<PostForm action={createPost} />\n⟨// post를 안 넘김 → undefined⟩\n\n⟨// PostForm 안⟩\n{post && ...}  ⟨// false → 안 그림⟩\n<input name="title"\n  ⟦' + attr + '={post?.title}⟧ />\n⟨// post?.title → undefined → 빈 칸⟩');
+  const p = edit ? fmPost : { title: '', content: '' };
+  $('fmScr').innerHTML = (edit ? '<div class="hid">input type="hidden" name="id" value="3"</div>' : '') +
+    '<label>제목 <input type="text" id="fmT" value="' + esc(p.title) + '"></label>' +
+    '<label>내용 <textarea id="fmC">' + esc(p.content) + '</textarea></label>' +
+    '<button type="button" class="save" tabindex="-1">저장</button>';
+  const lock = (el, v) => el.addEventListener('input', () => { if ($('fmVal').checked) { el.value = v; $('fmNote').innerHTML = '<b>입력해도 바뀌지 않아요.</b> <code>value</code>는 React가 값을 고정해서, <code>onChange</code>로 상태를 바꾸지 않으면 입력할 수 없어요. 기존 값을 처음에만 채우려면 <code>defaultValue</code>를 써요.'; } fdDraw(); });
+  lock($('fmT'), p.title); lock($('fmC'), p.content);
+  fdDraw();
+  $('fmNote').innerHTML = edit
+    ? '수정 모드에서는 <b>숨겨진 id 칸</b>이 함께 제출돼서 <code>updatePost</code>가 <code>formData.get("id")</code>로 몇 번 글인지 알 수 있어요. 값은 문자열 <code>"3"</code>이라 <code>Number()</code>로 바꿔요.'
+    : '글쓰기 모드에서는 <code>post</code>가 없어서 id 칸이 없고, 제목과 내용은 빈 칸으로 시작해요.';
+};
+const fdDraw = () => {
+  const edit = fmM === 'edit';
+  const t = $('fmT').value, c = $('fmC').value;
+  $('fmFd').innerHTML = (edit ? '<li class="hidrow"><b>id</b><span>"3" → Number → 3</span></li>' : '<li class="none">id 없음 (post가 없으니 hidden 칸도 없음)</li>') +
+    '<li><b>title</b><span>' + esc(JSON.stringify(t)) + '</span></li><li><b>content</b><span>' + esc(JSON.stringify(c)) + '</span></li>';
+};
+$('fmSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) { fmM = b.dataset.m; fmDraw(); } });
+$('fmVal').addEventListener('change', fmDraw);
+fmDraw();
+}
+</script>
+</body>
+</html>

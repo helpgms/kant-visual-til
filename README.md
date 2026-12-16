@@ -8,6 +8,7 @@
 
 | 날짜 | 주제 |
 | --- | --- |
+| [2026-12-16](2026-12-16/) | Supabase 게시판 CRUD, revalidatePath·redirect, 수정·삭제, PostForm 재사용 |
 | [2026-12-15](2026-12-15/) | Fragment, form GET·POST, Server Action·useActionState, next/image, Supabase DB 연결 |
 | [2026-12-14](2026-12-14/) | MPA·SPA, CSR·SSR, Next.js 라우팅, Server·Client Component |
 | [2026-12-11](2026-12-11/) | 프로젝트 빌드·배포, 개발 환경 설정, TailwindCSS, MOVIE PICK |
